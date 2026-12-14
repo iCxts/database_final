@@ -1,39 +1,39 @@
- #  |                            test                            |                                       outcome                                        
-----+------------------------------------------------------------+--------------------------------------------------------------------------------------
-  1 | city: unknown timezone rejected                            | PASS  [22023] time zone "Mars/Olympus" not recognized
-  2 | city: currency must exist                                  | PASS  [23503] insert or update on table "cities" violates foreign key constraint "ci
-  3 | fx: EUR rate must be 1                                     | PASS  [23514] new row for relation "fx_rates" violates check constraint "fx_rates_ch
-  4 | fx: rate must be > 0                                       | PASS  [23514] new row for relation "fx_rates" violates check constraint "fx_rates_eu
-  5 | fx: one rate per currency per day                          | PASS  [23505] duplicate key value violates unique constraint "fx_rates_pkey"
-  6 | district: name unique per city                             | PASS  [23505] duplicate key value violates unique constraint "districts_city_id_name
-  7 | rider: email unique, case-insensitive                      | PASS  [23505] duplicate key value violates unique constraint "riders_email_uq"
-  8 | rider: phone must be E.164                                 | PASS  [23514] new row for relation "riders" violates check constraint "riders_phone_
-  9 | vehicle: scooter has exactly 1 seat                        | PASS  [23514] new row for relation "vehicles" violates check constraint "vehicles_ch
- 10 | vehicle: plate unique                                      | PASS  [23505] duplicate key value violates unique constraint "vehicles_plate_key"
- 11 | request: district must belong to request city              | PASS  [23503] insert or update on table "ride_requests" violates foreign key constra
- 12 | request: latitude in range                                 | PASS  [23514] new row for relation "ride_requests" violates check constraint "ride_r
- 13 | request: cancelled needs closed_at                         | PASS  [23514] new row for relation "ride_requests" violates check constraint "ride_r
- 14 | request: accepted -> open is illegal                       | PASS  [23514] ride_request 1: illegal status change accepted -> open
- 15 | trip: second trip for same request (UNIQUE)                | PASS  [23505] duplicate key value violates unique constraint "trips_request_id_key"
- 16 | trip: request must be accepted first                       | PASS  [23514] trip for request 3: request is not accepted
- 17 | trip: driver already has an active trip                    | PASS  [23505] duplicate key value violates unique constraint "trips_one_active_per_d
- 18 | trip: vehicle must belong to driver                        | PASS  [23503] insert or update on table "trips" violates foreign key constraint "tri
- 19 | trip: vehicle type must match request (trip says scooter)  | PASS  [23503] insert or update on table "trips" violates foreign key constraint "tri
- 20 | trip: vehicle type must match request (vehicle is scooter) | PASS  [23503] insert or update on table "trips" violates foreign key constraint "tri
- 21 | trip: cancelled needs a reason                             | PASS  [23514] new row for relation "trips" violates check constraint "trips_reason_i
- 22 | trip: pickup before accept rejected                        | PASS  [23514] new row for relation "trips" violates check constraint "trips_pickup_a
- 23 | trip: accepted -> completed skips pickup                   | PASS  [23514] trip 1: illegal status change accepted -> completed
- 24 | rating: trip not completed yet                             | PASS  [23514] trip 1: can only rate a completed trip, after completion
+ #  |                            test                            |                                    outcome                                     
+----+------------------------------------------------------------+--------------------------------------------------------------------------------
+  1 | city: unknown timezone rejected                            | PASS  [22023] raised: time zone "Mars/Olympus" not recognized
+  2 | city: currency must exist                                  | PASS  [23503] cities_currency_fkey
+  3 | fx: EUR rate must be 1                                     | PASS  [23514] fx_rates_check
+  4 | fx: rate must be > 0                                       | PASS  [23514] fx_rates_eur_per_unit_check
+  5 | fx: one rate per currency per day                          | PASS  [23505] fx_rates_pkey
+  6 | district: name unique per city                             | PASS  [23505] districts_city_id_name_key
+  7 | rider: email unique, case-insensitive                      | PASS  [23505] riders_email_uq
+  8 | rider: phone must be E.164                                 | PASS  [23514] riders_phone_check
+  9 | vehicle: scooter has exactly 1 seat                        | PASS  [23514] vehicles_check
+ 10 | vehicle: plate unique                                      | PASS  [23505] vehicles_plate_key
+ 11 | request: district must belong to request city              | PASS  [23503] ride_requests_pickup_district_id_city_id_fkey
+ 12 | request: latitude in range                                 | PASS  [23514] ride_requests_pickup_lat_check
+ 13 | request: cancelled needs closed_at                         | PASS  [23514] ride_requests_closed_iff_final
+ 14 | request: accepted -> open is illegal                       | PASS  [23514] raised: ride_request 1: illegal status change accepted -> open
+ 15 | trip: second trip for same request (UNIQUE)                | PASS  [23505] trips_request_id_key
+ 16 | trip: request must be accepted first                       | PASS  [23514] raised: trip for request 3: request is not accepted
+ 17 | trip: driver already has an active trip                    | PASS  [23505] trips_one_active_per_driver
+ 18 | trip: vehicle must belong to driver                        | PASS  [23503] trips_vehicle_id_driver_id_vehicle_type_fkey
+ 19 | trip: vehicle type must match request (trip says scooter)  | PASS  [23503] trips_request_id_vehicle_type_fkey
+ 20 | trip: vehicle type must match request (vehicle is scooter) | PASS  [23503] trips_vehicle_id_driver_id_vehicle_type_fkey
+ 21 | trip: cancelled needs a reason                             | PASS  [23514] trips_reason_iff_cancelled
+ 22 | trip: pickup before accept rejected                        | PASS  [23514] trips_pickup_after_accept
+ 23 | trip: accepted -> completed skips pickup                   | PASS  [23514] raised: trip 1: illegal status change accepted -> completed
+ 24 | rating: trip not completed yet                             | PASS  [23514] raised: trip 1: can only rate a completed trip, after completion
  25 | trip: accepted -> in_progress                              | PASS
- 26 | trip: completed needs fare and distance                    | PASS  [23514] new row for relation "trips" violates check constraint "trips_status_f
+ 26 | trip: completed needs fare and distance                    | PASS  [23514] trips_status_fields
  27 | trip: in_progress -> completed with fare                   | PASS
- 28 | trip: completed is terminal                                | PASS  [23514] trip 1: illegal status change completed -> cancelled
- 29 | rating: score 1..5                                         | PASS  [23514] new row for relation "trip_ratings" violates check constraint "trip_ra
+ 28 | trip: completed is terminal                                | PASS  [23514] raised: trip 1: illegal status change completed -> cancelled
+ 29 | rating: score 1..5                                         | PASS  [23514] trip_ratings_score_check
  30 | rating: completed trip can be rated                        | PASS
- 31 | rating: only once per trip                                 | PASS  [23505] duplicate key value violates unique constraint "trip_ratings_pkey"
+ 31 | rating: only once per trip                                 | PASS  [23505] trip_ratings_pkey
  32 | trip: driver free again after completion                   | PASS
- 33 | location: offline driver cannot be available               | PASS  [23514] new row for relation "driver_last_location" violates check constraint 
- 34 | location: lat/lng in range                                 | PASS  [23514] new row for relation "driver_last_location" violates check constraint 
+ 33 | location: offline driver cannot be available               | PASS  [23514] driver_last_location_check
+ 34 | location: lat/lng in range                                 | PASS  [23514] driver_last_location_pos_check
 
  passed | failed 
 --------+--------

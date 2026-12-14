@@ -1,6 +1,6 @@
 # RideLoop — design spec
 
-Working spec agreed on 14 Dec 2026. Deliverables refine it; if they disagree, the deliverable wins and this file gets updated.
+Working spec agreed on 14 Dec 2026. Deliverables refine it; if they disagree, the deliverable wins. Authoritative versions: `schema/schema.sql` and `docs/D1_requirements.md`, `docs/D2_normal_form.md`.
 
 ## Constraints
 
@@ -16,7 +16,8 @@ Working spec agreed on 14 Dec 2026. Deliverables refine it; if they disagree, th
 
 | Table | Key columns |
 |---|---|
-| `cities` | `currency` ∈ {EUR, SGD}, `timezone` (IANA) |
+| `currencies` | EUR, SGD (FK target) |
+| `cities` | `currency` → `currencies`, `timezone` (IANA, validated by CHECK) |
 | `districts` | unique per city |
 | `fx_rates` | `(rate_date, currency)` → `eur_per_unit`; EUR = 1 |
 | `cancel_reasons` | `code`, `cancelled_by` ∈ {rider, driver, system} |
@@ -42,7 +43,8 @@ Working spec agreed on 14 Dec 2026. Deliverables refine it; if they disagree, th
 - **Columns:** driver, vehicle.
 - **Status:** `status` ∈ {accepted, in_progress, completed, cancelled}.
 - **Timestamps:** `accepted_at`, `picked_up_at`, `completed_at`, `cancelled_at`.
-- **Fare and metrics:** `fare_local numeric(10,2)`, distance, duration.
+- **Fare and metrics:** `fare_local numeric(10,2)`, `distance_m`. Duration is derived from the timestamps, not stored.
+- **Type copy:** `vehicle_type` is copied from the request, so composite FKs can prove the vehicle matches the type.
 - **Cancellation:** `cancel_reason_code` is required if and only if the trip is cancelled (CHECK).
 - **Route:** `route jsonb`, the downsampled on-trip points.
 - **Indexes:** a partial unique index on `(driver_id) WHERE status IN ('accepted','in_progress')`. A driver can never hold two active trips.
@@ -65,7 +67,7 @@ Working spec agreed on 14 Dec 2026. Deliverables refine it; if they disagree, th
 | Q4 | Average pickup time per district | `picked_up_at − accepted_at`, completed trips only, grouped by pickup district. |
 | Q5 | Drivers with rating < 4.2 and > 50 trips | Average score < 4.2 **and** > 50 completed trips. |
 | Q6 | Peak hours per city | Request count by local hour (`requested_at AT TIME ZONE tz`). |
-| Q7 | Cancelled-trip rate by reason | Cancelled trips with that reason ÷ all accepted trips. Covers rider, driver and system cancellations. |
+| Q7 | Cancelled-trip rate by reason | Cancelled trips with that reason ÷ all accepted trips, per city. Covers rider, driver and system cancellations **after acceptance**; requests cancelled before acceptance have no trip and no reason. |
 | Q8 | Repeat riders per month | Riders with ≥ 2 completed trips in the same local calendar month. |
 
 Each query has a **cross-check query**. Results are captured in `out/`.

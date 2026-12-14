@@ -48,8 +48,8 @@ Design spec: [`docs/design.md`](docs/design.md)
   - revenue counted on the wrong local day or in the wrong currency.
 
 ### D2: Schema · 20 pts (−10 if it doesn't run)
-- **Files:** `rideloop.dbml` + `erd.png` (dbdiagram.io); `schema.sql` runs on empty PG14, **no extensions**.
-- **Tables:** `cities`, `districts`, `fx_rates`, `cancel_reasons`, `riders`, `drivers`, `vehicles`, `ride_requests`, `trips`, `trip_ratings`, `driver_last_location`.
+- **Files:** `rideloop.dbml` + `erd.png` (local render for now; swap in the dbdiagram.io screenshot); `schema.sql` runs on empty PG14, **no extensions**. `sh schema/test_schema.sh` loads it into a fresh DB and runs **34 constraint tests** (`out/constraint_tests.txt`).
+- **Tables:** `currencies`, `cities`, `districts`, `fx_rates`, `cancel_reasons`, `riders`, `drivers`, `vehicles`, `ride_requests`, `trips`, `trip_ratings`, `driver_last_location`.
 - **Key rules:**
   - `trips.request_id UNIQUE`.
   - Partial unique index: a driver has ≤ 1 active trip.
@@ -57,11 +57,16 @@ Design spec: [`docs/design.md`](docs/design.md)
   - Timestamps in order.
   - Cancel reason iff cancelled.
   - Score 1–5.
-- **Normal form:** 3NF. Deliberate deviations:
+  - Composite FKs: district in the request's city; vehicle belongs to the driver and matches the requested type.
+  - Triggers: status only moves forward; a trip only for an accepted request; a rating only for a completed trip.
+- **Normal form:** 3NF except `ride_requests` (city_id is derivable from the district). Deliberate redundancy, each one guarded by a constraint:
+  - `ride_requests.city_id`, guarded by a composite FK;
+  - `trips.vehicle_type` copied from the request (a cross-table copy, guarded by composite FKs);
+  - request `status='accepted'` (the row D4 locks);
   - stored `pickup_district_id` (no PostGIS polygons);
   - `route jsonb` (always read whole);
-  - `driver_last_location` is a cache of Redis.
-- The driver's average rating is computed, not stored.
+  - `driver_last_location` (a cache of Redis).
+- The driver's average rating, trip duration and EUR fare are computed, not stored. Details: `docs/D2_normal_form.md`.
 
 ### D3: Data and queries · 15 + 10 pts
 - **Seed:** `data/gen_seed.py` with a fixed random seed.
@@ -132,7 +137,7 @@ Every member speaks.
 | Q4 | Average pickup time per district | `picked_up_at − accepted_at`, completed trips |
 | Q5 | Drivers with rating < 4.2 and > 50 trips | Average score < 4.2 and > 50 completed trips |
 | Q6 | Peak hours per city | Request count by local hour |
-| Q7 | Cancelled-trip rate by reason | Cancelled ÷ accepted trips |
+| Q7 | Cancelled-trip rate by reason | Cancelled trips with that reason ÷ all accepted trips, per city (post-accept cancellations only) |
 | Q8 | Repeat riders per month | ≥ 2 completed trips in the same local month |
 
 ## Run it (empty database)

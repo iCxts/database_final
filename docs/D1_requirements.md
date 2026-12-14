@@ -32,7 +32,7 @@ RideLoop runs on-demand rides by **scooter** (one passenger, moped taxi) and **c
 | Q4 | Average pickup time per district | `picked_up_at − accepted_at` over completed trips, by pickup district |
 | Q5 | Drivers with rating < 4.2 and > 50 trips | Average score < 4.2 **and** > 50 completed trips |
 | Q6 | Peak hours per city in local time | Number of requests per local hour of day, per city |
-| Q7 | Cancelled-trip rate by reason | Cancelled trips with that reason ÷ all accepted trips, per city |
+| Q7 | Cancelled-trip rate by reason | Cancelled trips with that reason ÷ all accepted trips, per city. Only cancellations **after acceptance** have a trip and a reason; a request cancelled while still open is `ride_requests.status = 'cancelled'` without a reason |
 | Q8 | Repeat riders per month | Riders with ≥ 2 completed trips in the same local calendar month |
 
 ## 4. Non-functional requirements

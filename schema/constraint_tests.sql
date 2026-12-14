@@ -13,12 +13,17 @@ CREATE TEMP TABLE results (n serial, test text, outcome text);
 
 -- expect_fail(test name, SQL that must raise an error)
 CREATE FUNCTION pg_temp.expect_fail(t text, q text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE c text; m text;
 BEGIN
     BEGIN
         EXECUTE q;
         INSERT INTO results(test, outcome) VALUES (t, 'FAIL (write was accepted)');
     EXCEPTION WHEN others THEN
-        INSERT INTO results(test, outcome) VALUES (t, 'PASS  [' || SQLSTATE || '] ' || left(SQLERRM, 70));
+        -- print the constraint that fired, so a test passing for the wrong reason is visible
+        GET STACKED DIAGNOSTICS c = CONSTRAINT_NAME, m = MESSAGE_TEXT;
+        INSERT INTO results(test, outcome)
+        VALUES (t, 'PASS  [' || SQLSTATE || '] '
+                   || coalesce(nullif(c, ''), 'raised: ' || left(m, 60)));
     END;
 END $$;
 
