@@ -1,0 +1,147 @@
+// RideLoop: scooter & car ride sharing (Barcelona, Singapore)
+// Source for dbdiagram.io. schema/schema.sql is the authoritative DDL:
+// DBML cannot express CHECKs, partial unique indexes or triggers, so they
+// are listed as notes here.
+
+Project RideLoop {
+  database_type: 'PostgreSQL'
+  Note: 'PostgreSQL 14, no extensions. Live driver locations live in Redis GEO (D5); driver_last_location is a 30 s snapshot.'
+}
+
+// ---------- reference ----------
+
+Table currencies {
+  code char(3) [pk, note: 'EUR, SGD']
+  name text [not null]
+}
+
+Table cities {
+  city_id smallint [pk, increment]
+  name text [not null, unique]
+  country_code char(2) [not null]
+  currency char(3) [not null, ref: > currencies.code]
+  timezone text [not null, note: 'IANA zone; CHECK: must be a valid zone']
+}
+
+Table districts {
+  district_id int [pk, increment]
+  city_id smallint [not null, ref: > cities.city_id]
+  name text [not null]
+  center_lat double [not null]
+  center_lng double [not null]
+  indexes {
+    (city_id, name) [unique]
+    (district_id, city_id) [unique, note: 'target of composite FK from ride_requests']
+  }
+}
+
+Table fx_rates {
+  rate_date date [not null]
+  currency char(3) [not null, ref: > currencies.code]
+  eur_per_unit numeric(12,6) [not null, note: 'CHECK > 0; EUR = 1']
+  indexes {
+    (rate_date, currency) [pk]
+  }
+}
+
+Table cancel_reasons {
+  code text [pk]
+  description text [not null]
+  cancelled_by text [not null, note: 'rider | driver | system']
+}
+
+// ---------- people & vehicles ----------
+
+Table riders {
+  rider_id bigint [pk, increment]
+  full_name text [not null]
+  email text [not null, note: 'unique on lower(email)']
+  phone text [not null, unique, note: 'E.164']
+  home_city_id smallint [not null, ref: > cities.city_id]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table drivers {
+  driver_id int [pk, increment]
+  full_name text [not null]
+  email text [not null, note: 'unique on lower(email)']
+  phone text [not null, unique]
+  license_no text [not null, unique]
+  city_id smallint [not null, ref: > cities.city_id]
+  status text [not null, default: 'pending', note: 'pending | active | suspended | offboarded']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table vehicles {
+  vehicle_id int [pk, increment]
+  driver_id int [not null, ref: > drivers.driver_id]
+  vehicle_type text [not null, note: 'scooter | car']
+  plate text [not null, unique]
+  model text [not null]
+  seats smallint [not null, note: 'scooter = 1, car 2..8']
+  is_active boolean [not null, default: true]
+  indexes {
+    (vehicle_id, driver_id, vehicle_type) [unique, note: 'target of composite FK from trips']
+  }
+}
+
+// ---------- events ----------
+
+Table ride_requests {
+  request_id bigint [pk, increment]
+  rider_id bigint [not null, ref: > riders.rider_id]
+  city_id smallint [not null, ref: > cities.city_id]
+  pickup_district_id int [not null, note: 'stored, not derived (no PostGIS); FK (pickup_district_id, city_id) -> districts']
+  pickup_lat double [not null]
+  pickup_lng double [not null]
+  dropoff_lat double [not null]
+  dropoff_lng double [not null]
+  vehicle_type text [not null, note: 'scooter | car']
+  requested_at timestamptz [not null, default: `now()`]
+  status text [not null, default: 'open', note: 'open -> accepted | cancelled | expired (trigger)']
+  closed_at timestamptz [note: 'set iff cancelled / expired']
+  indexes {
+    (request_id, vehicle_type) [unique, note: 'target of composite FK from trips']
+  }
+}
+
+Table trips {
+  trip_id bigint [pk, increment]
+  request_id bigint [not null, unique, note: 'one trip per request: D4 backstop']
+  driver_id int [not null, ref: > drivers.driver_id]
+  vehicle_id int [not null]
+  vehicle_type text [not null, note: 'copy of request type; composite FKs prove it matches the vehicle']
+  status text [not null, default: 'accepted', note: 'accepted -> in_progress -> completed; accepted|in_progress -> cancelled']
+  accepted_at timestamptz [not null, default: `now()`]
+  picked_up_at timestamptz
+  completed_at timestamptz
+  cancelled_at timestamptz
+  cancel_reason_code text [ref: > cancel_reasons.code, note: 'set iff cancelled']
+  distance_m int
+  fare_local numeric(10,2) [note: 'city currency; required when completed']
+  route jsonb [note: 'downsampled on-trip points [[lng,lat,ts],...]']
+  Note: '''
+  Partial unique index: (driver_id) WHERE status IN (accepted, in_progress), so a driver has at most one active trip.
+  CHECKs: timestamps in order; status <-> required columns; reason iff cancelled.
+  '''
+}
+
+Table trip_ratings {
+  trip_id bigint [pk, ref: - trips.trip_id]
+  score smallint [not null, note: '1..5']
+  comment text
+  rated_at timestamptz [not null, default: `now()`, note: 'trigger: trip completed and completed_at <= rated_at']
+}
+
+Table driver_last_location {
+  driver_id int [pk, ref: - drivers.driver_id]
+  pos point [not null, note: 'point(lng, lat)']
+  is_online boolean [not null]
+  is_available boolean [not null, note: 'CHECK: available implies online']
+  updated_at timestamptz [not null]
+}
+
+// composite FKs
+Ref: ride_requests.(pickup_district_id, city_id) > districts.(district_id, city_id)
+Ref: trips.(request_id, vehicle_type) - ride_requests.(request_id, vehicle_type)
+Ref: trips.(vehicle_id, driver_id, vehicle_type) > vehicles.(vehicle_id, driver_id, vehicle_type)

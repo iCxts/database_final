@@ -138,6 +138,7 @@ Every member speaks.
 ## Run it (empty database)
 
 ```sh
+sh schema/test_schema.sh                         # D2: fresh DB + 34 constraint tests
 createdb rideloop
 psql -v ON_ERROR_STOP=1 -d rideloop -f schema/schema.sql
 psql -v ON_ERROR_STOP=1 -d rideloop -f data/seed.sql
