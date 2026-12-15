@@ -50,6 +50,8 @@ RideLoop runs on-demand rides by **scooter** (one passenger, moped taxi) and **c
 | Freshness | Live position ≤ **5 s** (a driver silent > 60 s is not matched); reports (Q3–Q8) ≤ 1 h | Analytics can read a replica or a nightly copy |
 | Retention | Trips, fares, ratings **5 years** (accounting); routes 1 year; off-trip GPS pings **not kept** | Privacy and size (D5) |
 | Availability | Accept and trip path 99.9%; losing live positions for ≤ 5 s is acceptable | The location table can be ephemeral (UNLOGGED) |
+| **Downtime budget (database)** | **99.9%/month = max 43 min down per month**. **RTO ≤ 2 min** per incident (automatic failover to a standby). **Max tolerable single outage: 10 min.** | Managed Postgres with a hot standby. Cost of downtime: peak ≈ 60 requests/min × 80% × €14 ≈ **€670/min**; average ≈ 21 requests/min ≈ **€235/min** |
+| **Data loss budget (RPO)** | Trips, fares, ratings: **0** committed transactions. Driver positions: ≤ 5 s | Synchronous standby for the main tables; UNLOGGED for positions |
 
 ### Must never happen
 1. **One request accepted by two drivers.** Three drivers can press Accept in the same instant (D4).

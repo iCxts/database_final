@@ -40,6 +40,7 @@ Design spec: [`docs/design.md`](docs/design.md)
 
 - **Freshness:** live position ≤ 5 s; analytics hourly or daily.
 - **Retention:** trips 5 years; routes 1 year; off-trip pings 0 days.
+- **Downtime:** 99.9% = max 43 min/month; RTO ≤ 2 min (standby failover); RPO 0 for trips and fares; ≈ €670 lost per minute down at peak.
 - **Must never happen:**
   - a request accepted by 2 drivers;
   - a driver with 2 active trips;

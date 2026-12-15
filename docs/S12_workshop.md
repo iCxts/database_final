@@ -10,6 +10,7 @@
 | Size after one year | **~10 GB** without routes; **+~17 GB** of routes (JSONB) | requests 11.0M + trips 8.8M + ratings 4.7M ≈ 24.5M rows × 200 B × 2. Routes: 1 point / 15 s on an ~18-min trip ≈ 72 points ≈ 2 KB per trip × 8.8M. **If every ping were kept: 12.6B rows ≈ 5 TB/year** (why ADR-1 rejects it). |
 | How fresh must reports be? | **≤ 1 h** (Q3–Q8); live position ≤ 5 s | Ops looks at the day; finance at day close |
 | What if the DB is down for 10 minutes? | **Postgres:** no new accepts → ~600 requests lost at peak (1/s), about €8k of bookings at an average fare of €14. Trips already running finish; the app queues completion and rating writes and retries them (idempotent by `trip_id`). **Redis:** no outage. Pings go straight to the UNLOGGED Postgres table (measured 400/s at 1.2 ms). | Managed Postgres with a standby; failover ~1–2 min (RTO) |
+| How long may the database be down? (RTO) | **≤ 2 min per incident** (automatic failover); **max 43 min/month** (99.9%); a single outage over **10 min** is a serious incident | Peak cost ≈ 60 requests/min × 80% accepted × €14 ≈ **€670 per minute**; average ≈ €235/min. After a failover the UNLOGGED location table is empty: matching is blind for ~5 s until the next pings |
 | How much data can we lose in a crash (RPO)? | **Trips, fares, ratings: 0 committed transactions** (synchronous standby). **Positions: ~5 s**, because drivers resend; the snapshot table is emptied on crash and refilled within 30 s. | Money and the D4 rule must survive; positions are throwaway |
 
 ## Step 2: Decisions we made
