@@ -25,23 +25,23 @@ The measurements ran on a laptop (Apple Silicon, PG 14, Redis 7 in Docker). The 
 ## Options considered
 1. **Postgres, normal (logged) table, UPSERT per ping.**
    - ➕ **Measured 40,000+ upserts/s**: 400/s is ~1% of capacity, at 1.3 ms. One system.
-   - ➖ **~520–650 B WAL per ping, about 17–21 GB/day** of throwaway data in backups and replicas.
-   - ➖ 0% HOT updates, because `pos` is indexed, so dead tuples need vacuum.
+   - ➖ **620 B WAL per ping, about 20 GB/day** of throwaway data in backups and replicas.
+   - ➖ 0% HOT updates, because `pos` is indexed. In a 10-minute run at the real 400/s (240k pings), default autovacuum ran 11 times and **kept the table small** (752 kB heap + 1.9 MB GiST). It only falls behind at full speed (40k/s → 58 MB).
 2. **Postgres, `UNLOGGED` table, UPSERT per ping.** (chosen)
-   - ➕ **Measured 39 B WAL per ping** (13× less) at the same ~1.2 ms. Nothing to back up.
+   - ➕ **Measured 41 B WAL per ping** (15× less) at the same ~1.2 ms. Nothing to back up.
    - ➕ Same database and transactions as trips.
    - ➖ Not replicated, so tracking reads must hit the primary.
    - ➖ Emptied after a crash.
    - ➖ Still needs vacuum.
 3. **Redis GEO, with Postgres for trips.**
-   - ➕ Measured 300,000 GEOADD/s and 0.7 ms GEOSEARCH, in 200 KB of memory.
+   - ➕ Measured 330,000 GEOADD/s and 0.7 ms GEOSEARCH, in 240 KB of memory.
    - ➖ A second system to run and monitor.
    - ➖ Two sources of truth for "available".
    - ➖ GEO members can't expire (we verified this), so it needs a heartbeat key + sweeper + status-gated ping script (AI review objection 2).
 
 ## Decision
 **Option 2.** Our first draft chose Redis "for isolation". **We measured that claim and it failed:**
-- with 400 pings/s + 240 reads/s on the same primary, accept-path latency showed **no measurable degradation** (p50 ~5 ms in both runs; `out/d5_isolation.txt`);
+- with 400 pings/s + 240 reads/s on the same primary, accept-path latency showed **no consistent degradation**. Run in both orders, p50 was 5.5 → 5.2 ms (alone first) and 7.9 alone vs 6.3 ms loaded (loaded first). The noise between runs is bigger than any effect (`out/d5_isolation.txt`);
 - at our numbers, Redis adds a system and a consistency problem without fixing a measured one;
 - UNLOGGED removes the only real cost of option 1, the WAL volume.
 
@@ -49,7 +49,7 @@ The measurements ran on a laptop (Apple Silicon, PG 14, Redis 7 in Docker). The 
 - **Easier:**
   - one system;
   - the accept statement and positions live in one database;
-  - Q1 is plain SQL (GiST KNN).
+  - Q1 is plain SQL (GiST KNN, 0.2 ms).
 - **Harder / downsides:**
   - Ping traffic sits on the primary.
   - After a crash or failover the table is **empty**. Matching is blind for ~5 s until the next pings arrive.

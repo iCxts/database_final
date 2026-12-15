@@ -14,3 +14,31 @@ latency average = 0.188 ms
 tps = 42534.179209 (without initial connection time)
 size after capacity run (~640k pings at full speed, autovacuum cannot keep up): 17 MB heap, 41 MB gist
 -- A3: sustained real rate, 400 pings/s for 10 min (240k pings), autovacuum on default settings
+number of transactions actually processed: 240346
+latency average = 1.410 ms
+size after 10 min at 400/s: 752 kB heap, 1904 kB gist
+autovacuum runs on the table during the 10 min: 11
+
+=== B. Redis GEO ===
+-- B1: GEOADD capacity (200k pings, 2,000 random drivers, 8 clients)
+GEOADD geo:available:bcn 2.17 41.39 driver:__rand_int__: 332225.91 requests per second, p50=0.023 msec
+-- B2: GEOSEARCH nearest 10 within 3 km (100k searches)
+GEOSEARCH geo:available:bcn FROMLONLAT 2.17 41.39 BYRADIUS 3 km ASC COUNT 10: 11530.04 requests per second, p50=0.679 msec
+members: 2000, memory of GEO key: 237992 bytes
+
+=== C. Check AI log entry 2: can a GEO member expire on its own? ===
+EXPIRE on the member name (not a key): 0   (0 = no such key)
+heartbeat key after 3 s: EXISTS = 0
+driver:42 still in GEO set: 2.17000097036361694
+=> member survives its heartbeat; a sweeper must ZREM it
+
+=== D. Postgres UNLOGGED table (no WAL, emptied after a crash) ===
+FK from UNLOGGED table to a permanent table: allowed
+number of transactions actually processed: 12002
+latency average = 1.155 ms
+tps = 400.194182 (without initial connection time)
+WAL in 30 s: 482 kB (41 bytes/ping)
+
+=== E. Q1 on Postgres: KNN over 2,000 drivers with GiST (fresh table, warm cache, 3rd run) ===
+   ->  Index Scan using dll_unlogged_gist on dll_unlogged (actual time=0.091..0.175 rows=10 loops=1)
+ Execution Time: 0.220 ms
