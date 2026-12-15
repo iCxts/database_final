@@ -1,0 +1,61 @@
+=== Part 1: request 201, drivers 601/602/603 press Accept together ===
+
+driver 601 released at 11:00:57.589339
+1 |        201 |       601 | 2026-12-15 11:00:57.595217+07
+driver 601 finished at 11:00:57.601213
+  -> WON: got 1 trip row
+
+
+driver 602 released at 11:00:57.589355
+driver 602 finished at 11:00:57.601907
+  -> 0 rows: already taken
+
+
+driver 603 released at 11:00:57.589339
+driver 603 finished at 11:00:57.601539
+  -> 0 rows: already taken
+
+ trip_id | request_id | driver_id 
+---------+------------+-----------
+       1 |        201 |       601
+(1 row)
+
+ request_id |  status  
+------------+----------
+        201 | accepted
+(1 row)
+
+=== Part 1b: make the wait visible. Driver 604 accepts request 203 but keeps the transaction open 2 s ===
+-- while 604 holds the lock, the other two sessions are waiting:
+  pid  | wait_event_type |  wait_event   | state  |                     query                     
+-------+-----------------+---------------+--------+-----------------------------------------------
+ 48626 | Lock            | transactionid | active | WITH claim AS ( UPDATE ride_requests r SET st
+ 48627 | Lock            | tuple         | active | WITH claim AS ( UPDATE ride_requests r SET st
+(2 rows)
+
+-- driver 604:
+2 |        203 |       604 | 2026-12-15 11:00:57.677587+07
+driver 604 holds the row lock until 11:00:59
+
+-- driver 605: 0 rows after waiting ~1 s -> already taken
+-- driver 606: 0 rows after waiting ~1 s -> already taken
+ trip_id | request_id | driver_id 
+---------+------------+-----------
+       2 |        203 |       604
+(1 row)
+
+=== Part 2: stress, 200 requests x 3 drivers released together (10 batches of 20) ===
+ requests_accepted | trips_created | requests_with_2plus_trips | accepted_without_trip 
+-------------------+---------------+---------------------------+-----------------------
+               200 |           200 |                         0 |                     0
+(1 row)
+
+=== Part 3: BROKEN version for contrast: check status, then insert (no lock, no UNIQUE) ===
+ request_id | driver_id |              at               
+------------+-----------+-------------------------------
+        202 |       601 | 2026-12-15 11:01:12.009258+07
+        202 |       603 | 2026-12-15 11:01:12.009258+07
+        202 |       602 | 2026-12-15 11:01:12.009259+07
+(3 rows)
+
+-> the broken version accepts one request for 3 drivers

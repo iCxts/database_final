@@ -44,7 +44,7 @@
 
 **Also not strictly 1NF:** `trips.route jsonb` is an array of downsampled points. It is always read and written as a whole and never filtered point by point. A `trip_route_points` table would add ~1.9M rows/day: 24k trips × ~80 points. See D5.
 
-`driver_last_location` is a **cache** of Redis (D5), not a source of truth, so staleness of up to 30 s is accepted by design.
+`driver_last_location` is a **cache** of Redis (D5), not a source of truth, so staleness of up to 30 s is accepted by design. It is an **`UNLOGGED`** table: no WAL (measured 520 → 39 bytes per upsert), not replicated, and emptied after a crash. D5 ADR-1 explains why.
 
 ## What we deliberately did **not** denormalise
 
