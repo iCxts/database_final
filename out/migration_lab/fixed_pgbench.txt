@@ -1,0 +1,21 @@
+pgbench (14.19 (Homebrew))
+progress: 5.0 s, 2540.8 tps, lat 0.393 ms stddev 0.513
+progress: 10.0 s, 1746.8 tps, lat 0.572 ms stddev 1.502
+progress: 15.0 s, 1971.0 tps, lat 0.507 ms stddev 0.737
+progress: 20.0 s, 1945.8 tps, lat 0.514 ms stddev 0.959
+progress: 25.0 s, 2049.2 tps, lat 0.487 ms stddev 1.494
+progress: 30.0 s, 1980.0 tps, lat 0.505 ms stddev 1.638
+progress: 35.0 s, 2756.8 tps, lat 0.363 ms stddev 0.635
+progress: 40.0 s, 2681.6 tps, lat 0.373 ms stddev 0.574
+progress: 45.0 s, 2699.4 tps, lat 0.370 ms stddev 0.580
+transaction type: migrations/lab/old_app.pgbench
+scaling factor: 1
+query mode: simple
+number of clients: 1
+number of threads: 1
+duration: 45 s
+number of transactions actually processed: 101858
+latency average = 0.442 ms
+latency stddev = 1.000 ms
+initial connection time = 0.967 ms
+tps = 2263.527811 (without initial connection time)

@@ -1,0 +1,55 @@
+### expand
+Timing is on.
+SET
+Time: 0.039 ms
+BEGIN
+Time: 0.013 ms
+ALTER TABLE
+Time: 0.503 ms
+CREATE FUNCTION
+Time: 2.300 ms
+psql:migrations/lab/02_expand.sql:26: NOTICE:  trigger "trips_set_rider_id" for relation "trips" does not exist, skipping
+DROP TRIGGER
+Time: 0.043 ms
+CREATE TRIGGER
+Time: 0.433 ms
+COMMIT
+Time: 0.073 ms
+DO
+Time: 0.725 ms
+CREATE INDEX
+Time: 535.127 ms
+DO
+Time: 2.136 ms
+DO
+Time: 1.950 ms
+### backfill
+Timing is on.
+SET
+Time: 0.041 ms
+DO
+Time: 16698.036 ms (00:16.698)
+ null_rider_ids 
+----------------
+              0
+(1 row)
+
+Time: 319.147 ms
+VACUUM
+Time: 1163.875 ms (00:01.164)
+### contract
+Timing is on.
+SET
+Time: 0.041 ms
+ALTER TABLE
+Time: 628.026 ms
+DO
+Time: 7.626 ms
+DO
+Time: 97.530 ms
+DO
+Time: 1.215 ms
+CREATE INDEX
+Time: 530.884 ms
+ANALYZE
+Time: 135.045 ms

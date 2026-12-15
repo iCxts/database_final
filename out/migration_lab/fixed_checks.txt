@@ -1,0 +1,39 @@
+=== app v1 during the migration (pgbench) ===
+progress: 5.0 s, 2540.8 tps, lat 0.393 ms stddev 0.513
+progress: 10.0 s, 1746.8 tps, lat 0.572 ms stddev 1.502
+progress: 15.0 s, 1971.0 tps, lat 0.507 ms stddev 0.737
+progress: 20.0 s, 1945.8 tps, lat 0.514 ms stddev 0.959
+progress: 25.0 s, 2049.2 tps, lat 0.487 ms stddev 1.494
+progress: 30.0 s, 1980.0 tps, lat 0.505 ms stddev 1.638
+progress: 35.0 s, 2756.8 tps, lat 0.363 ms stddev 0.635
+progress: 40.0 s, 2681.6 tps, lat 0.373 ms stddev 0.574
+progress: 45.0 s, 2699.4 tps, lat 0.370 ms stddev 0.580
+number of transactions actually processed: 101858
+
+=== every trip's rider_id matches its request ===
+1289833|1289833
+
+=== re-run all three phases (idempotent?) ===
+02_expand: OK
+03_backfill: OK
+04_contract: OK
+
+=== drift attempt: trips.rider_id = 999 ===
+ERROR:  insert or update on table "trips" violates foreign key constraint "trips_request_rider_fkey"
+
+=== Q2 uses the new index ===
+                                    QUERY PLAN                                     
+-----------------------------------------------------------------------------------
+ Limit (actual rows=20 loops=1)
+   ->  Index Scan using trips_rider_accepted_idx on trips (actual rows=20 loops=1)
+         Index Cond: (rider_id = 42)
+ Planning Time: 0.227 ms
+ Execution Time: 0.068 ms
+(5 rows)
+
+=== way back: down, then up again ===
+down: OK
+rider_id column left: 0
+02_expand again: OK
+03_backfill again: OK
+04_contract again: OK

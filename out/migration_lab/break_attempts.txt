@@ -1,0 +1,16 @@
+=== Break 1: re-run up after a partial failure (is it idempotent?) ===
+psql:migrations/lab/01_ai_up.sql:16: ERROR:  column "rider_id" of relation "trips" already exists
+
+=== Break 2: drift. trips.rider_id can disagree with its request ===
+UPDATE trips SET rider_id = 999 WHERE trip_id = 1;   -- accepted, nothing stops it
+BEGIN
+UPDATE 1
+ trip_id | trip_rider | request_rider 
+---------+------------+---------------
+       1 |        999 |             2
+(1 row)
+ROLLBACK
+
+=== Break 3: 'contract' too early. Drop the trigger while old app v1 still runs ===
+ERROR:  null value in column "rider_id" of relation "trips" violates not-null constraint
+DETAIL:  Failing row contains (1187976, 1187976, 2, 2, car, accepted, 2026-12-15 09:59:38.810545+07, null, null, null, null, null, null, null, null).

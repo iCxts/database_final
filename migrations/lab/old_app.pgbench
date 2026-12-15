@@ -1,0 +1,21 @@
+-- The CURRENTLY DEPLOYED app (v1): creates a request, accepts it (D4 statement),
+-- then frees the driver again. It knows nothing about trips.rider_id.
+-- Run against the lab DB while a migration is running:
+--   pgbench -n -c 1 -T 30 -f migrations/lab/old_app.pgbench rideloop_mig
+\set d random(1, 4000)
+\set rider random(1, 50000)
+INSERT INTO ride_requests (rider_id, city_id, pickup_district_id,
+                           pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, vehicle_type)
+VALUES (:rider, 1, 1, 41.40, 2.17, 41.37, 2.14,
+        CASE WHEN :d % 2 = 0 THEN 'car' ELSE 'scooter' END)
+RETURNING request_id AS rid \gset
+WITH claim AS (
+    UPDATE ride_requests SET status = 'accepted'
+    WHERE request_id = :rid AND status = 'open'
+    RETURNING request_id, vehicle_type)
+INSERT INTO trips (request_id, driver_id, vehicle_id, vehicle_type)
+SELECT request_id, :d, :d, vehicle_type FROM claim
+RETURNING trip_id AS tid \gset
+UPDATE trips SET status = 'cancelled', cancelled_at = now(),
+                 cancel_reason_code = 'rider_changed_mind'
+WHERE trip_id = :tid;

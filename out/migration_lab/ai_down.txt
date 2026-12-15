@@ -1,0 +1,15 @@
+Timing is on.
+SET
+Time: 1.614 ms
+DROP INDEX
+Time: 13.679 ms
+BEGIN
+Time: 0.059 ms
+DROP TRIGGER
+Time: 0.799 ms
+DROP FUNCTION
+Time: 2.171 ms
+ALTER TABLE
+Time: 2.766 ms
+COMMIT
+Time: 0.322 ms

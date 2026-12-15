@@ -1,0 +1,26 @@
+pgbench (14.19 (Homebrew))
+progress: 5.0 s, 1624.2 tps, lat 0.369 ms stddev 0.281
+progress: 10.0 s, 0.0 tps, lat 0.000 ms stddev 0.000
+progress: 15.0 s, 0.0 tps, lat 0.000 ms stddev 0.000
+progress: 20.0 s, 1255.9 tps, lat 2.708 ms stddev 180.132
+progress: 25.0 s, 2787.0 tps, lat 0.359 ms stddev 0.703
+progress: 30.0 s, 2827.2 tps, lat 0.354 ms stddev 0.560
+progress: 35.0 s, 2658.6 tps, lat 0.376 ms stddev 0.736
+progress: 40.0 s, 2839.4 tps, lat 0.352 ms stddev 0.495
+transaction type: migrations/lab/old_app.pgbench
+scaling factor: 1
+query mode: simple
+number of clients: 1
+number of threads: 1
+duration: 40 s
+number of transactions actually processed: 69977
+latency average = 0.572 ms
+latency stddev = 53.948 ms
+initial connection time = 3.859 ms
+tps = 1749.416034 (without initial connection time)
+statement latencies in milliseconds:
+         0.000  \set d random(1, 4000)
+         0.000  \set rider random(1, 50000)
+         0.112  INSERT INTO ride_requests (rider_id, city_id, pickup_district_id,
+         0.155  WITH claim AS (
+         0.305  UPDATE trips SET status = 'cancelled', cancelled_at = now(),
