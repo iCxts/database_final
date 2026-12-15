@@ -1,7 +1,7 @@
 # RideLoop — scooter & car ride sharing (Final Project, Case 2)
 
 Database design for ride sharing in **Barcelona** (EUR, `Europe/Madrid`) and **Singapore** (SGD, `Asia/Singapore`).
-Target: **PostgreSQL 14, no extensions required** + **Redis** (Docker) for live driver locations.
+Target: **PostgreSQL 14, no extensions required.** Live driver locations are one UNLOGGED row per driver. Redis was considered and rejected after measuring (D5).
 
 ## Deliverables
 
@@ -11,7 +11,7 @@ Target: **PostgreSQL 14, no extensions required** + **Redis** (Docker) for live 
 | D2 | Schema: DBML + screenshot, `schema.sql`, normal-form note | `schema/rideloop.dbml`, `schema/erd.png`, `schema/schema.sql`, `docs/D2_normal_form.md` |
 | D3 | Data + 8 queries + EXPLAIN before/after | `data/gen_seed.py` → `data/seed.sql`, `queries/queries.sql`, `queries/indexes.sql`, `out/` |
 | D4 | Critical write: one request accepted by exactly one driver | `critical/accept_ride.sql`, `critical/race_test.sh`, `out/race_test.txt` |
-| D5 | Architecture Decision Record | `docs/D5_ADR.md`, `redis/` |
+| D5 | Architecture Decision Records | `docs/D5_ADR.md`, `bench/` (measurements), `docs/S12_workshop.md` |
 | D6 | AI log (≥ 5 entries) | `docs/D6_ai_log.md` |
 | D7 | Slides (max 12) | `slides/` |
 
@@ -38,7 +38,7 @@ Design spec: [`docs/design.md`](docs/design.md)
   | Concurrent active trips at peak | ~1,200 |
   | Driver-position polling at peak | ~240 reads/s |
 
-- **Freshness:** live position ≤ 5 s; Postgres snapshot ≤ 30 s; analytics hourly or daily.
+- **Freshness:** live position ≤ 5 s; analytics hourly or daily.
 - **Retention:** trips 5 years; routes 1 year; off-trip pings 0 days.
 - **Must never happen:**
   - a request accepted by 2 drivers;
@@ -65,7 +65,7 @@ Design spec: [`docs/design.md`](docs/design.md)
   - request `status='accepted'` (the row D4 locks);
   - stored `pickup_district_id` (no PostGIS polygons);
   - `route jsonb` (always read whole);
-  - `driver_last_location` (a cache of Redis).
+  - `driver_last_location` (throwaway latest position, UNLOGGED).
 - The driver's average rating, trip duration and EUR fare are computed, not stored. Details: `docs/D2_normal_form.md`.
 
 ### D3: Data and queries · 15 + 10 pts
@@ -81,41 +81,35 @@ Design spec: [`docs/design.md`](docs/design.md)
 
 ### D4: Critical write · 10 pts
 - **Rule:** one request is accepted by **exactly one driver**, even if 3 press Accept at once.
-- **How:** a single statement. A CTE runs `UPDATE ride_requests ... WHERE status='open' RETURNING` and then `INSERT INTO trips`. Under READ COMMITTED the row lock makes the losers get 0 rows.
+- **How (`critical/accept_ride.sql`):** one statement at READ COMMITTED:
+  - lock the driver and vehicle rows `FOR SHARE`;
+  - `UPDATE ride_requests … WHERE status='open' RETURNING`;
+  - `INSERT INTO trips`.
+  The row lock makes the losers re-check and get 0 rows.
 - **Backstops:** `UNIQUE(request_id)`, plus the active-trip partial index.
-- **Test (`critical/race_test.sh`):**
-  1. A deterministic 3-session demo: A holds the lock, B and C block, then get 0 rows.
-  2. A stress run with 3 × 200 parallel accepts; the duplicates check must return 0 rows.
-  3. The broken SELECT-then-INSERT version, for contrast.
+- **Test (`critical/race_test.sh` → `out/race_test.txt`):**
+  1. 3 drivers on 1 request, including a variant where the wait is visible in `pg_stat_activity`;
+  2. 200 requests × 3 drivers, with timing proof of overlap;
+  3. 1 driver × 3 requests;
+  4. a suspension during accept (the v1 bug vs the fix);
+  5. the broken check-then-insert version.
 
-### D5: Architecture Decision Record (1–2 pages) · 15 pts
-**ADR-1:** "Live driver locations in Redis GEO, trips in Postgres."
-
-**Context:** 400 writes/s, ≤ 5 s freshness, only the latest point matters.
-
-**Options:**
-1. Postgres only (UPSERT churn, dead tuples, WAL).
-2. **Redis GEO + Postgres.** Chosen.
-3. Postgres + DuckDB (analytics only).
-
-**Redis design:**
-- one GEO set per city, holding available drivers;
-- a 15 s heartbeat key per driver (GEO members can't have their own TTL);
-- a sweeper;
-- a flush to Postgres every 30 s.
-
-**Consequences:**
-- Two stores; the snapshot can be up to 30 s stale.
-- Losing Redis loses only ephemeral data.
-- Revisit at more than 50k drivers, or if we need location-history analytics.
-
-Demo in `redis/`.
+### D5: Architecture Decision Records (1–2 pages) · 15 pts
+- **ADR-1:** latest driver positions in **one UNLOGGED Postgres table, no Redis**.
+  - Measured: 400 pings/s is about 1% of Postgres capacity.
+  - The ping and tracking load does not slow the accept path.
+  - UNLOGGED cuts WAL per ping by more than 10×.
+  - Redis is the named revisit trigger.
+- **ADR-2:** accept = one conditional UPDATE, not SELECT FOR UPDATE or SERIALIZABLE.
+- **Evidence:** `bench/`, with results in `out/d5_*.txt`. The S12 workshop sheet is `docs/S12_workshop.md`.
 
 ### D6: AI log (≥ 5 entries) · 5 pts
 - Each entry: prompt, what was wrong, how we checked it.
-- Already logged:
+- Entries so far (see `docs/D6_ai_log.md`):
   - `earthdistance` needs superuser;
-  - Redis GEO members can't have their own TTL.
+  - tests that passed for the wrong reason;
+  - an AI migration's false "HOT" claim;
+  - a real D4 race bug found by AI review.
 
 ### D7: Slides (max 12)
 Every member speaks.

@@ -192,11 +192,11 @@ CREATE TABLE trip_ratings (
 );
 
 -- ---------------------------------------------------------------------
--- Driver last known location: a snapshot of Redis, flushed every ~30 s.
--- Redis GEO is the live source (D5); this table answers Q1 in SQL and is
--- the fallback if Redis is down. pos = point(lng, lat).
--- UNLOGGED (D5 ADR-1): a cache, so no WAL (measured 520 -> 39 bytes per
--- upsert), not replicated, emptied after a crash and refilled within 30 s.
+-- Driver latest location: one row per driver, UPSERTed by every ping
+-- (2,000 online drivers x 1 ping / 5 s = 400 writes/s). Answers Q1.
+-- pos = point(lng, lat).
+-- UNLOGGED (D5 ADR-1): throwaway state, so no WAL, not replicated,
+-- emptied after a crash and refilled by the next pings within 5 s.
 -- ---------------------------------------------------------------------
 
 CREATE UNLOGGED TABLE driver_last_location (

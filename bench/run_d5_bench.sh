@@ -8,26 +8,37 @@ OUT=../out/d5_bench.txt
 : > $OUT
 log() { echo "$@" | tee -a $OUT; }
 
-log "=== A. Postgres only: driver_last_location UPSERT, GiST index on pos ==="
+log "=== A. Postgres only: a LOGGED location table (option 1), UPSERT per ping, GiST index on pos ==="
+# schema.sql now creates driver_last_location UNLOGGED, so option 1 gets its own logged copy.
 psql -X -q -d $DB <<'SQL'
-TRUNCATE driver_last_location;
-INSERT INTO driver_last_location SELECT i, point(2.17, 41.39), true, true, now() FROM generate_series(1,2000) i;
-CREATE INDEX IF NOT EXISTS dll_pos_gist ON driver_last_location USING gist (pos);
-VACUUM ANALYZE driver_last_location;
+DROP TABLE IF EXISTS dll_logged;
+CREATE TABLE dll_logged (LIKE driver_last_location INCLUDING ALL);
+INSERT INTO dll_logged SELECT i, point(2.17, 41.39), true, true, now() FROM generate_series(1,2000) i;
+CREATE INDEX dll_logged_gist ON dll_logged USING gist (pos);
+VACUUM ANALYZE dll_logged;
 SELECT pg_stat_reset();
 SQL
-size() { psql -X -Atd $DB -c "SELECT pg_size_pretty(pg_relation_size('driver_last_location')) || ' heap, ' || pg_size_pretty(pg_relation_size('dll_pos_gist')) || ' gist'"; }
+sed 's/driver_last_location/dll_logged/' d5_pg_ping.pgbench > /tmp/d5_logged.pgbench
+size() { psql -X -Atd $DB -c "SELECT pg_size_pretty(pg_relation_size('dll_logged')) || ' heap, ' || pg_size_pretty(pg_relation_size('dll_logged_gist')) || ' gist'"; }
 log "size before: $(size)"
 LSN0=$(psql -X -Atd $DB -c "SELECT pg_current_wal_lsn()")
 log "-- A1: at the real rate, 400 pings/s for 30 s (pgbench -R 400)"
-pgbench -n -c 4 -j 2 -R 400 -T 30 -f d5_pg_ping.pgbench $DB 2>&1 | grep -E "processed|latency average|latency stddev|tps" | tee -a $OUT
+pgbench -n -c 4 -j 2 -R 400 -T 30 -f /tmp/d5_logged.pgbench $DB 2>&1 | grep -E "processed|latency average|latency stddev|tps" | tee -a $OUT
 LSN1=$(psql -X -Atd $DB -c "SELECT pg_current_wal_lsn()")
 psql -X -Atd $DB -c "SELECT 'WAL in 30 s: ' || pg_size_pretty(pg_wal_lsn_diff('$LSN1','$LSN0')) || ' = ' || round(pg_wal_lsn_diff('$LSN1','$LSN0') / 12000.0) || ' bytes/ping -> ' || pg_size_pretty((pg_wal_lsn_diff('$LSN1','$LSN0') / 30 * 86400)::bigint) || ' WAL per day'" | tee -a $OUT
-psql -X -Atd $DB -c "SELECT 'updates ' || n_tup_upd || ', HOT ' || n_tup_hot_upd || ', dead tuples ' || n_dead_tup FROM pg_stat_user_tables WHERE relname='driver_last_location'" | tee -a $OUT
+psql -X -Atd $DB -c "SELECT 'updates ' || n_tup_upd || ', HOT ' || n_tup_hot_upd || ', dead tuples ' || n_dead_tup FROM pg_stat_user_tables WHERE relname='dll_logged'" | tee -a $OUT
 log "size after 12k pings: $(size)"
 log "-- A2: capacity, as fast as possible for 15 s (8 clients)"
-pgbench -n -c 8 -j 4 -T 15 -f d5_pg_ping.pgbench $DB 2>&1 | grep -E "processed|latency average|tps" | tee -a $OUT
-log "size after capacity run: $(size)"
+pgbench -n -c 8 -j 4 -T 15 -f /tmp/d5_logged.pgbench $DB 2>&1 | grep -E "processed|latency average|tps" | tee -a $OUT
+log "size after capacity run (~640k pings at full speed, autovacuum cannot keep up): $(size)"
+log "-- A3: sustained real rate, 400 pings/s for 10 min (240k pings), autovacuum on default settings"
+# separate -c calls: VACUUM cannot run inside the implicit transaction of a multi-statement -c
+psql -X -q -d $DB -c "TRUNCATE dll_logged" -c "INSERT INTO dll_logged SELECT i, point(2.17, 41.39), true, true, now() FROM generate_series(1,2000) i" -c "REINDEX TABLE dll_logged" -c "VACUUM ANALYZE dll_logged"
+pgbench -n -c 4 -j 2 -R 400 -T 600 -f /tmp/d5_logged.pgbench $DB 2>&1 | grep -E "processed|latency average" | tee -a $OUT
+log "size after 10 min at 400/s: $(size)"
+psql -X -Atd $DB -c "SELECT 'autovacuum runs on the table during the 10 min: ' || autovacuum_count FROM pg_stat_user_tables WHERE relname='dll_logged'" | tee -a $OUT
+# drop it so its autovacuum cannot add WAL to the next measurements (WAL position is server-wide)
+psql -X -q -d $DB -c "DROP TABLE dll_logged" -c "CHECKPOINT"
 log ""
 
 log "=== B. Redis GEO ==="

@@ -1,89 +1,70 @@
 # D5: Architecture Decision Records
 
 Numbers come from D1 and from our measurements:
-- `bench/run_d5_bench.sh` and `bench/run_d5_unlogged.sh` → `out/d5_bench.txt`;
+- `bench/run_d5_bench.sh`, `bench/run_d5_unlogged.sh` → `out/d5_bench.txt`;
+- `bench/run_d5_isolation.sh` → `out/d5_isolation.txt`;
 - `critical/race_test.sh` → `out/race_test.txt`.
 
 The measurements ran on a laptop (Apple Silicon, PG 14, Redis 7 in Docker). The **ratios** between options matter more than the absolute values.
 
 ---
 
-# ADR-1: Live driver locations in Redis GEO; Postgres keeps trips and a cache snapshot
+# ADR-1: Latest driver locations in one UNLOGGED Postgres table, no Redis
 
-**Status:** accepted (draft for Checkpoint 2) · **Date:** 15 Dec 2026
+**Status:** accepted (revised after review, 15 Dec 2026) · **Date:** 15 Dec 2026
 
 ## Context
-- **Write rate:** at peak, **2,000 online drivers** each send a GPS ping every **5 s**. That is **400 writes/s**, or **34.6M pings/day**.
+- **Write rate:** at peak, **2,000 online drivers** each send a ping every **5 s**. That is **400 writes/s**, or **34.6M pings/day**.
 - **Read rate:**
-  - riders track their assigned driver's position, about **240 reads/s** at peak (1,200 concurrent trips ÷ 5 s);
-  - matching runs a nearest-driver search, about 6/s.
-- **Freshness:** positions must be **≤ 5 s** old. Only the **latest** position of each driver matters for matching.
-- **Retention (D1):** off-trip pings are not kept. On-trip pings are kept as a downsampled route.
-- **Business data is small by comparison:**
-  - ~143k transactional writes/day (≈ 5/s at peak);
-  - ~10 GB/year without routes.
-- **Keeping every ping in Postgres** would be 12.6 billion rows/year, about **5 TB/year** at 200 B per row × 2 for indexes. So **"store every ping" is out**. The question is where the *latest* position lives.
+  - riders tracking their driver: **~240 reads/s**;
+  - nearest-driver search: ~6/s.
+- **Freshness:** ≤ 5 s. Only the **latest** position matters.
+- **Business data:** ~5 writes/s at peak, ~10 GB/year.
+- **Keeping every ping:** 12.6B rows/year (~5 TB), so raw history is rejected. The question is where the *latest* position lives.
 
 ## Options considered
-
-### 1. Postgres only: `driver_last_location`, a normal (logged) table, one UPSERT per ping
-- **Pros:**
-  - **Capacity is not a problem.** We measured **42,000 upserts/s**, about 100× the need. At 400/s the latency is **1.3 ms**.
-  - One system, one backup, transactional with trips.
-- **Cons:**
-  - **WAL:** each ping writes **520 B** of WAL, about **17 GB/day**. That is roughly 99% of all WAL for data we throw away, and it is replicated, archived and backed up.
-  - **HOT updates: 0%**, because `pos` is indexed.
-  - **Bloat:** after ~640k pings, the 2,000 live rows took **18 MB of heap + 41 MB of GiST index** (from 136 kB + 112 kB). This needs aggressive autovacuum on the same primary that runs the accept path.
-
-### 2. Postgres only: the same table as `UNLOGGED`
-- **Pros:**
-  - Measured **39 B of WAL per ping** (13× less) at the same 1.2 ms latency.
-  - Emptied after a crash, which is acceptable for a cache.
-  - Still a single system.
-- **Cons:**
-  - The bloat and vacuum churn from option 1 remain.
-  - **Not available on replicas**, so the 240 tracking reads/s must hit the primary.
-  - The ping traffic, ~640 ops/s, shares CPU and connections with the money path.
-
-### 3. Redis GEO for live positions + a Postgres snapshot (chosen)
-- **Pros:**
-  - Built for this: **303,000 GEOADD/s** measured (0.2% of capacity used).
-  - **GEOSEARCH p50 0.7 ms** (worst case: all 2,000 drivers at one point).
-  - 2,000 drivers take **200 KB** of memory.
-  - No WAL, and no vacuum on the database that holds fares.
-  - Ping spikes cannot slow down the accept transaction.
-- **Cons:**
-  - A second system to run and monitor.
-  - **No durability**: we set `--save "" --appendonly no`.
-  - **GEO members cannot expire**: we verified that a member survives after its heartbeat key expired. So we need a **heartbeat key with a 15 s TTL plus a sweeper** that `ZREM`s stale drivers.
-  - Two sources of truth for position: Redis (≤ 5 s old) and the Postgres snapshot (≤ 30 s old).
+1. **Postgres, normal (logged) table, UPSERT per ping.**
+   - ➕ **Measured 40,000+ upserts/s**: 400/s is ~1% of capacity, at 1.3 ms. One system.
+   - ➖ **~520–650 B WAL per ping, about 17–21 GB/day** of throwaway data in backups and replicas.
+   - ➖ 0% HOT updates, because `pos` is indexed, so dead tuples need vacuum.
+2. **Postgres, `UNLOGGED` table, UPSERT per ping.** (chosen)
+   - ➕ **Measured 39 B WAL per ping** (13× less) at the same ~1.2 ms. Nothing to back up.
+   - ➕ Same database and transactions as trips.
+   - ➖ Not replicated, so tracking reads must hit the primary.
+   - ➖ Emptied after a crash.
+   - ➖ Still needs vacuum.
+3. **Redis GEO, with Postgres for trips.**
+   - ➕ Measured 300,000 GEOADD/s and 0.7 ms GEOSEARCH, in 200 KB of memory.
+   - ➖ A second system to run and monitor.
+   - ➖ Two sources of truth for "available".
+   - ➖ GEO members can't expire (we verified this), so it needs a heartbeat key + sweeper + status-gated ping script (AI review objection 2).
 
 ## Decision
-**Option 3.** The main reason is **not capacity**: Postgres can take 400 writes/s (option 1 measured 100× headroom).
-
-The reason is **isolation**: **~640 ops/s of throwaway traffic** (400 writes + 240 reads) should not share WAL, vacuum and connections with the ~5 writes/s that carry money and the D4 accept rule.
-
-Postgres keeps:
-- every trip, fare, rating and the accept transaction (D4);
-- **`driver_last_location` as an `UNLOGGED` snapshot**, flushed from Redis every 30 s (2,000 rows per flush). As a logged table the flush alone would cost ~3 GB WAL/day; UNLOGGED reduces that 13×.
-
-The snapshot answers Q1 in SQL (KNN + GiST, **0.5 ms** measured) and is the fallback.
+**Option 2.** Our first draft chose Redis "for isolation". **We measured that claim and it failed:**
+- with 400 pings/s + 240 reads/s on the same primary, accept-path latency showed **no measurable degradation** (p50 ~5 ms in both runs; `out/d5_isolation.txt`);
+- at our numbers, Redis adds a system and a consistency problem without fixing a measured one;
+- UNLOGGED removes the only real cost of option 1, the WAL volume.
 
 ## Consequences
-- **Easier:** matching and tracking scale independently of the trip database. The primary's WAL and backups contain only business data.
-- **Harder:** we run Redis and the sweeper, and a position can be ≤ 30 s stale in SQL reports. On accept, the app must also `ZREM` the driver from the available set. If that call fails, the driver keeps showing as available until the sweeper or the next ping fixes it. Postgres still prevents a double trip, via the partial unique index.
-- **Failure modes:**
-  - **Redis down:** the ping service writes straight to the UNLOGGED Postgres table. That is option 2, already measured at 400/s and 1.2 ms. Matching keeps working, slower.
-  - **Postgres down:** no new accepts. Positions stay live, but nobody can be matched.
-- **Operate and monitor:**
-  - Redis memory and connections;
-  - sweeper lag (members whose heartbeat has expired);
-  - snapshot age (`max(now() - updated_at)` ≤ 60 s);
-  - alert if the GEO set size ≠ the number of heartbeat keys by more than 5%.
-- **Revisit if:**
-  - we need **location history** (heatmaps, ETA models): add a stream into object storage or an analytics store, not Postgres;
-  - **online drivers exceed ~50,000** (10k writes/s): shard GEO keys by district;
-  - **the team cannot operate Redis**: fall back to option 2, which needs no schema change.
+- **Easier:**
+  - one system;
+  - the accept statement and positions live in one database;
+  - Q1 is plain SQL (GiST KNN).
+- **Harder / downsides:**
+  - Ping traffic sits on the primary.
+  - After a crash or failover the table is **empty**. Matching is blind for ~5 s until the next pings arrive.
+  - Tracking reads can't move to replicas.
+  - Autovacuum must keep up with ~400 dead tuples/s (monitor `n_dead_tup`).
+- **Operate:**
+  - **No backup** for this table, on purpose.
+  - Alerts on:
+    - `max(now() - updated_at)` for online drivers (> 60 s);
+    - autovacuum lag;
+    - primary CPU.
+- **Revisit (→ Redis, option 3) if:**
+  - online drivers exceed ~10,000 (2,000 writes/s);
+  - tracking reads need replicas;
+  - accept p99 rises when ping load is on.
 
 ---
 

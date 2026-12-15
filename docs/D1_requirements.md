@@ -20,7 +20,7 @@ RideLoop runs on-demand rides by **scooter** (one passenger, moped taxi) and **c
   - ride requests: pickup and dropoff, district, type, status, times;
   - trips: driver, vehicle, status, accept / pickup / complete / cancel times, distance, fare, route;
   - ratings.
-- **Locations:** the live position of every online driver (Redis), a last-known snapshot (Postgres), and the downsampled route of each trip.
+- **Locations:** the latest position of every online driver (one row per driver, overwritten by each ping), and the downsampled route of each trip. Older pings are not kept.
 
 ## 3. The 8 questions
 
@@ -43,13 +43,13 @@ RideLoop runs on-demand rides by **scooter** (one passenger, moped taxi) and **c
 | Riders | 200,000 registered; 40,000 active per month | |
 | Ride requests | **30,000 / day** (BCN 12k, SG 18k); peak hour ≈ 3× average ≈ **1 request/s** | Accept path must be fast and safe |
 | Trips | ~24,000 / day (80% of requests); ~10% of trips cancelled | `trips` grows ~8.8M rows/year |
-| Location pings | 2,000 × 1 / 5 s = **400 writes/s**, **34.6M / day**, ~3.5 GB/day if stored raw | Too much churn for the OLTP database → **Redis** (D5) |
+| Location pings | 2,000 × 1 / 5 s = **400 writes/s**, **34.6M / day**, ~3.5 GB/day if stored raw | Only the **latest** position per driver is kept. Raw history would be 12.6B rows/year (~5 TB). D5 ADR-1: one UNLOGGED row per driver. |
 | Concurrent trips | ~400 on average, **~1,200 at peak** | |
 | Reads | Nearest-driver search ~5/s; rider app polls driver position every 5 s → **~240 reads/s** at peak; trip history ~50/s | Indexes on Q1 and Q2 (D3) |
 | Latency | Nearest drivers < 50 ms; accept < 100 ms; trip history < 100 ms | |
-| Freshness | Live position ≤ **5 s**; Postgres snapshot ≤ 30 s; reports (Q3–Q8) ≤ 1 h | Analytics can read a replica or a nightly copy |
+| Freshness | Live position ≤ **5 s** (a driver silent > 60 s is not matched); reports (Q3–Q8) ≤ 1 h | Analytics can read a replica or a nightly copy |
 | Retention | Trips, fares, ratings **5 years** (accounting); routes 1 year; off-trip GPS pings **not kept** | Privacy and size (D5) |
-| Availability | Accept and trip path 99.9%; losing live positions for ≤ 5 s is acceptable | Redis can be ephemeral |
+| Availability | Accept and trip path 99.9%; losing live positions for ≤ 5 s is acceptable | The location table can be ephemeral (UNLOGGED) |
 
 ### Must never happen
 1. **One request accepted by two drivers.** Three drivers can press Accept in the same instant (D4).

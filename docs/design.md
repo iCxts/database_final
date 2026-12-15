@@ -8,7 +8,7 @@ Working spec agreed on 14 Dec 2026. Deliverables refine it; if they disagree, th
   - **No extensions.** `earthdistance` is not a trusted extension on PG14, so it needs superuser (see D6 entry 1).
   - Geo uses the built-in `point` type: a GiST index and KNN `<->` find candidates, and SQL haversine reorders them exactly.
   - Performance indexes live in `queries/indexes.sql`, separate from the schema, so the "before" EXPLAIN plans are real.
-- Live location pings (~2,000 drivers × 1 per 5 s ≈ **400 writes/s**) go to **Redis**, run in Docker.
+- Live location pings (~2,000 drivers × 1 per 5 s ≈ **400 writes/s**) UPSERT one **UNLOGGED** Postgres row per driver. Redis was the first plan; measurements reversed it (see `D5_ADR.md`).
 
 ## Schema (overview)
 
@@ -53,9 +53,9 @@ Working spec agreed on 14 Dec 2026. Deliverables refine it; if they disagree, th
 
 - **`trip_ratings`:** `trip_id` PK, `score` 1–5.
 - **`driver_last_location`:** one row per driver with `pos point`, `is_online`, `is_available` and `updated_at`.
-  - Redis flushes it every ~30 s.
+  - UPSERTed by every ping; UNLOGGED.
   - It has a GiST index on `pos`.
-  - Q1 is answered from this table in SQL. Redis `GEOSEARCH` is the hot path.
+  - Q1 is answered from this table (GiST KNN).
 
 ## The 8 questions (definitions)
 
@@ -91,20 +91,7 @@ RETURNING trip_id;
 
 ## D5: architecture
 
-- **Redis GEO:**
-  - one GEO set per city, holding **available** drivers;
-  - a heartbeat key per driver with a 15 s TTL, because GEO members cannot expire individually;
-  - a sweeper that removes stale members.
-- **Postgres** holds:
-  - trips;
-  - the accept transaction;
-  - a last-position snapshot every 30 s;
-  - the on-trip route as JSONB.
-- **Off-trip pings are not stored.**
-- **Options compared:**
-  1. Postgres only.
-  2. Redis + Postgres. **Chosen.**
-  3. Postgres + DuckDB for analytics.
+**Superseded.** The first plan was Redis GEO + Postgres. After measuring, ADR-1 chose Postgres only (UNLOGGED). See [`D5_ADR.md`](D5_ADR.md).
 
 ## Seed data
 

@@ -123,7 +123,7 @@ def main():
     fx = Table("fx_rates", ["rate_date", "currency", "eur_per_unit"])
     rate, day = 0.690, START
     fx_by_day = {}
-    while day <= END:
+    while day <= END + timedelta(days=1):          # +1: SG trips finishing after local midnight on the last day
         rate = min(0.72, max(0.66, rate + random.gauss(0, 0.0025)))
         fx.add(day.isoformat(), "SGD", f"{rate:.6f}")
         fx.add(day.isoformat(), "EUR", "1.000000")
@@ -139,7 +139,7 @@ def main():
         riders.add(i, f"{random.choice(FIRST)} {random.choice(LAST)}", f"rider{i}@example.com",
                    f"{CITIES[city]['phone']}6{i:08d}", city, ts(created))
         rider_city[i] = city
-        rider_weight[i] = random.paretovariate(1.3)
+        rider_weight[i] = min(random.paretovariate(1.3), 12.0)   # capped: heavy riders ~1-2 trips/day, not 15
     city_riders = {c: [r for r in rider_city if rider_city[r] == c] for c in CITIES}
     city_rider_w = {c: [rider_weight[r] for r in city_riders[c]] for c in CITIES}
 
@@ -180,6 +180,7 @@ def main():
                             "cancel_reason_code", "distance_m", "fare_local", "route"])
     ratings = Table("trip_ratings", ["trip_id", "score", "comment", "rated_at"])
 
+    rider_busy = {}                                  # rider_id -> busy until (no rider in two rides at once)
     reason_codes = [r for r, _ in CANCEL_REASONS]
     reason_w = [w for _, w in CANCEL_REASONS]
 
@@ -204,7 +205,12 @@ def main():
 
     for t, city in events:
         c = CITIES[city]
-        rider = random.choices(city_riders[city], weights=city_rider_w[city])[0]
+        for _ in range(10):
+            rider = random.choices(city_riders[city], weights=city_rider_w[city])[0]
+            if rider_busy.get(rider) is None or rider_busy[rider] < t:
+                break
+        else:
+            continue                         # every sampled rider is mid-ride: drop this request
         d_id = random.choices(city_districts[city], weights=[dist_weight[d] for d in city_districts[city]])[0]
         _, dlat, dlng, pk_mean = dist_info[d_id]
         plat, plng = jitter(dlat, dlng, 1.2)
@@ -219,10 +225,12 @@ def main():
         if roll < 0.12:                      # nobody accepted within 2 min
             requests.add(rid, rider, city, d_id, f"{plat:.6f}", f"{plng:.6f}", f"{qlat:.6f}", f"{qlng:.6f}",
                          vtype, ts(t), "expired", ts(t + timedelta(minutes=2)))
+            rider_busy[rider] = t + timedelta(minutes=2)
             continue
         if roll < 0.20:                      # rider cancelled before anyone accepted
             requests.add(rid, rider, city, d_id, f"{plat:.6f}", f"{plng:.6f}", f"{qlat:.6f}", f"{qlng:.6f}",
                          vtype, ts(t), "cancelled", ts(t + timedelta(seconds=random.randint(10, 110))))
+            rider_busy[rider] = t + timedelta(minutes=2)
             continue
 
         # find a free, active driver of this city with this vehicle type
@@ -234,6 +242,7 @@ def main():
         if not cands:
             requests.add(rid, rider, city, d_id, f"{plat:.6f}", f"{plng:.6f}", f"{qlat:.6f}", f"{qlng:.6f}",
                          vtype, ts(t), "expired", ts(t + timedelta(minutes=2)))
+            rider_busy[rider] = t + timedelta(minutes=2)
             continue
         d = random.choices(cands, weights=[drv[x]["weight"] for x in cands])[0]
         requests.add(rid, rider, city, d_id, f"{plat:.6f}", f"{plng:.6f}", f"{qlat:.6f}", f"{qlng:.6f}",
@@ -254,6 +263,7 @@ def main():
             trips.add(tid, rid, d, vid, vtype, "cancelled", ts(accepted), None, None, ts(cancel_at),
                       reason, None, None, None)
             drv[d]["busy_until"] = cancel_at
+            rider_busy[rider] = cancel_at
             continue
 
         picked = accepted + timedelta(minutes=pickup_min)
@@ -273,6 +283,7 @@ def main():
         trips.add(tid, rid, d, vid, vtype, "completed", ts(accepted), ts(picked), ts(done), None, None,
                   int(trip_km * 1000), f"{fare:.2f}", json.dumps(route, separators=(",", ":")))
         drv[d]["busy_until"] = done
+        rider_busy[rider] = done
 
         if random.random() < 0.70:           # 70% of completed trips get rated
             score = int(round(min(5, max(1, random.gauss(drv[d]["rating"], 0.6)))))

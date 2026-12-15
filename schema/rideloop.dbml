@@ -5,7 +5,7 @@
 
 Project RideLoop {
   database_type: 'PostgreSQL'
-  Note: 'PostgreSQL 14, no extensions. Live driver locations live in Redis GEO (D5); driver_last_location is a 30 s snapshot.'
+  Note: 'PostgreSQL 14, no extensions. driver_last_location is UNLOGGED and UPSERTed by every ping (D5 ADR-1).'
 }
 
 // ---------- reference ----------
