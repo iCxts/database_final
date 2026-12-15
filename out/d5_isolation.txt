@@ -1,0 +1,7 @@
+=== A: accept path alone (20/s, 60s) ===
+n=1208  p50=5.61 ms  p95=10.35 ms  p99=55.82 ms  max=87.81 ms
+=== B: accept (20/s) + pings 400/s + tracking reads 240/s, same 60s ===
+n=1172  p50=5.13 ms  p95=8.39 ms  p99=27.58 ms  max=81.34 ms
+background load achieved:
+tps = 401.300217 (without initial connection time)
+tps = 237.413500 (without initial connection time)

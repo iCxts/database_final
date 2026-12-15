@@ -5,3 +5,4 @@ __pycache__/
 build/*.html
 .env
 dbml-error.log
+data/seed.sql

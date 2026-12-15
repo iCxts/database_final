@@ -1,0 +1,3 @@
+-- rider app polls its driver's position (primary-key read)
+\set d random(1, 2000)
+SELECT pos, updated_at FROM dll_unlogged WHERE driver_id = :d;

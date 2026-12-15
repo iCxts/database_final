@@ -146,7 +146,7 @@ Every member speaks.
 sh schema/test_schema.sh                         # D2: fresh DB + 34 constraint tests
 createdb rideloop
 psql -v ON_ERROR_STOP=1 -d rideloop -f schema/schema.sql
-psql -v ON_ERROR_STOP=1 -d rideloop -f data/seed.sql
+gunzip -c data/seed.sql.gz | psql -v ON_ERROR_STOP=1 -d rideloop   # or: python3 data/gen_seed.py && psql ... -f data/seed.sql
 psql -d rideloop -f queries/queries.sql          # before indexes
 psql -v ON_ERROR_STOP=1 -d rideloop -f queries/indexes.sql
 psql -d rideloop -f queries/queries.sql          # after indexes

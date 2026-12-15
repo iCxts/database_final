@@ -4,35 +4,43 @@
 -- press "Accept" at the same instant.
 --
 -- One statement, READ COMMITTED (the default):
---   1. UPDATE ... WHERE status = 'open' takes the row lock on the request.
---      Concurrent callers wait on that lock. When the winner commits, Postgres
---      re-checks their WHERE against the new row version (status is now
+--   1. eligible: the driver must be active and the vehicle active. FOR SHARE
+--      locks both rows, so a concurrent suspension waits for us, or, if it
+--      committed first, Postgres re-checks the row and we find no eligible
+--      driver. (v1 read these rows without a lock: AI log entry 9.)
+--   2. claim: UPDATE ... WHERE status = 'open' takes the row lock on the
+--      request. Concurrent drivers wait on it. When the winner commits,
+--      Postgres re-checks their WHERE against the new row (status is now
 --      'accepted'), so they update 0 rows.
---   2. The INSERT reads only from the UPDATE's RETURNING, so a caller that
---      updated 0 rows inserts 0 rows: a clean "already taken", not an error.
---   Backstops in the schema: UNIQUE (trips.request_id) and the partial unique
---   index "one active trip per driver".
--- The same WHERE also closes the D2 known gaps: driver active, same city,
--- vehicle active and of the requested type.
+--   3. The INSERT reads only from claim's RETURNING, so a loser inserts
+--      0 rows: a clean "already taken", not an error.
+--   Backstops in the schema: UNIQUE (trips.request_id) and the partial
+--   unique index "one active trip per driver".
 --
 -- psql usage:  psql -v request_id=1 -v driver_id=7 -v vehicle_id=7 -f critical/accept_ride.sql
 -- App result:  1 row  -> you got the ride
---              0 rows -> already taken / no longer open / driver not eligible
+--              0 rows -> already taken / no longer open / driver or vehicle not eligible
 --              SQLSTATE 23505 on trips_one_active_per_driver -> driver already busy
+--                (e.g. the same driver tapped two requests at once); nothing is changed
 -- =====================================================================
-WITH claim AS (
+WITH eligible AS (
+    SELECT d.driver_id, d.city_id, v.vehicle_id, v.vehicle_type
+    FROM drivers d
+    JOIN vehicles v ON v.driver_id = d.driver_id
+    WHERE d.driver_id  = :driver_id
+      AND d.status     = 'active'
+      AND v.vehicle_id = :vehicle_id
+      AND v.is_active
+    FOR SHARE OF d, v
+),
+claim AS (
     UPDATE ride_requests r
        SET status = 'accepted'
-      FROM drivers d
-      JOIN vehicles v ON v.driver_id = d.driver_id
+      FROM eligible e
      WHERE r.request_id   = :request_id
        AND r.status       = 'open'
-       AND d.driver_id    = :driver_id
-       AND d.status       = 'active'
-       AND d.city_id      = r.city_id
-       AND v.vehicle_id   = :vehicle_id
-       AND v.is_active
-       AND v.vehicle_type = r.vehicle_type
+       AND r.city_id      = e.city_id
+       AND r.vehicle_type = e.vehicle_type
     RETURNING r.request_id, r.vehicle_type
 )
 INSERT INTO trips (request_id, driver_id, vehicle_id, vehicle_type)

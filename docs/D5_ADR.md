@@ -111,13 +111,20 @@ The snapshot answers Q1 in SQL (KNN + GiST, **0.5 ms** measured) and is the fall
 5. **One statement: `UPDATE … WHERE status='open' RETURNING` feeding `INSERT INTO trips`** (chosen).
 
 ## Decision
-**Option 5** at READ COMMITTED, with **option 4 kept as a backstop**. The row lock serialises the drivers. Losers re-check `status='open'`, update 0 rows and insert 0 rows. The same `WHERE` also checks the driver is active, in the same city, and has a vehicle of the requested type.
+**Option 5** at READ COMMITTED, with **option 4 kept as a backstop**.
 
-**Measured:**
+- The row lock serialises the drivers. Losers re-check `status='open'`, update 0 rows and insert 0 rows.
+- The driver and vehicle rows are read **`FOR SHARE`**, so a suspension that happens at the same moment either waits for the accept or makes it find no eligible driver.
+- The statement also checks the driver is active, in the same city, and has a vehicle of the requested type.
+
+**Measured (`out/race_test.txt`):**
 - 3 simultaneous sessions → 1 trip; the 2 losers waited on `transactionid` / `tuple` locks, then got 0 rows.
-- **Stress:** 200 requests × 3 drivers = 600 attempts → **200 trips, 0 requests with 2+ trips, 0 accepted requests without a trip**.
+- **Stress:** 200 requests × 3 drivers = 600 attempts → **200 trips, 0 requests with 2+ trips, 0 accepted requests without a trip**. In 149 of the 200 requests, all three attempts were released before the winner finished (median release spread 8 ms), so the overlap is real, not sequential.
+- **1 driver × 3 requests:** 1 trip. Two get `23505 trips_one_active_per_driver`, and those requests stay `open` for other drivers.
+- **Suspension during accept:** the v1 statement (driver row not locked) gave a trip to a driver who was suspended at commit. With `FOR SHARE`: 0 trips.
 
 ## Consequences
 - **Easier:** one round trip, no retry loop, no app-level locking.
+- **Downside:** `FOR SHARE` makes an ops action (suspending a driver) wait up to one accept, about 10 ms.
 - **Downside:** correctness depends on the app always using this statement. A hand-written INSERT would only be stopped by UNIQUE, with an error. A driver who is already busy gets a 23505 error from the "one active trip" index, and the app must map it to "you already have a trip".
 - **Revisit if:** accepting ever spans **more than one row**, for example batching several riders into one car (pooling). Then use `SELECT … FOR UPDATE` in a fixed lock order, or SERIALIZABLE with retries.

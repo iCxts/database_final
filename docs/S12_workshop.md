@@ -34,7 +34,13 @@ ADR-1 = decision 1, the twist. ADR-2 = decision 2, the critical write.
 ## Step 4: AI sparring and review checklist
 
 ### AI objections
-A fresh AI with no project context, prompted as "senior engineer, three strongest objections". What we kept and what we did about it: see D6 log entry 9.
+A fresh AI with no project context, prompted as "senior engineer, three strongest objections". Full detail: D6 log entry 9.
+
+| # | Objection | Applies to our numbers? | What we did |
+|---|---|---|---|
+| 1 | The "isolation" argument for Redis was never measured | **Yes.** We measured it, and it is wrong at our scale: accept p99 55.8 → 27.6 ms with the full ping and tracking load (no degradation) | ADR-1 decision reopened: Postgres UNLOGGED vs Redis |
+| 2 | Nobody owns the "available" state; TTL 15 s > 5 s freshness | **Yes** | ADR-1 must define state ownership. Postgres stays the arbiter: a stale Redis entry can only cause a 0-row accept. |
+| 3 | Driver row not locked; untested cases; no proof of overlap | **Yes, a real bug** (Part 4a) | `FOR SHARE` fix + 2 new tests + overlap evidence (149/200) |
 
 ### Self-review against the checklist
 
@@ -54,12 +60,12 @@ A fresh AI with no project context, prompted as "senior engineer, three stronges
 | Item | Status |
 |---|---|
 | D1, D2 | ✅ Done (Checkpoint 1) |
-| D4 race test | ✅ `critical/race_test.sh` → `out/race_test.txt` |
+| D4 race test | ✅ `critical/race_test.sh` → `out/race_test.txt` (5 parts, including suspension and 1-driver × N) |
 | D5 ADR | Draft ✅; apply review feedback |
-| D3 seed generator (6 months, ~120k trips) | ⏳ Next |
+| D3 seed generator (6 months, ~120k trips) | ✅ `data/gen_seed.py`: 160k requests, 128,673 trips, loads in 5 s |
 | D3 8 queries + cross-checks + results | ⏳ After the seed. Q1 must refresh the snapshot first (60 s freshness). |
 | D3 EXPLAIN before/after (Q1, Q2) + `indexes.sql` | ⏳ Q1 is already measured: GiST KNN 0.5 ms |
 | Redis demo scripts (simulator, sweeper, flush) | ⏳ Container + benchmark done |
-| D6 ≥ 5 entries | ✅ 9 so far |
+| D6 ≥ 5 entries | ✅ 9 entries |
 | D7 slides (≤ 12) | ⏳ |
 | PDF build | ⏳ |
