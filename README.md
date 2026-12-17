@@ -8,7 +8,7 @@ Target: **PostgreSQL 14, no extensions required.** Live driver locations are one
 | # | Deliverable | Where |
 |---|---|---|
 | D1 | Requirements (1–2 pages) | `docs/D1_requirements.md` |
-| D2 | Schema: DBML + screenshot, `schema.sql`, normal-form note | `schema/rideloop.dbml`, `schema/erd.png`, `schema/schema.sql`, `docs/D2_normal_form.md` |
+| D2 | Schema: DBML + screenshot, `schema.sql`, normal-form note | `schema/rideloop.dbml`, `schema/erd_dbdiagram.png` (dbdiagram.io export, cropped to the 12 RideLoop tables), `schema/schema.sql`, `docs/D2_normal_form.md` |
 | D3 | Data + 8 queries + EXPLAIN before/after | `data/gen_seed.py` → `data/seed.sql.gz`, `queries/queries.sql`, `queries/indexes.sql`, `queries/q1_index_demo.sql`, `out/d3_*.txt` |
 | D4 | Critical write: one request accepted by exactly one driver | `critical/accept_ride.sql`, `critical/race_test.sh`, `out/race_test.txt` |
 | D5 | Architecture Decision Records | `docs/D5_ADR.md`, `bench/` (measurements), `docs/S12_workshop.md` |
@@ -49,7 +49,7 @@ Design spec: [`docs/design.md`](docs/design.md)
   - revenue counted on the wrong local day or in the wrong currency.
 
 ### D2: Schema · 20 pts (−10 if it doesn't run)
-- **Files:** `rideloop.dbml` + `erd.png` (local render for now; swap in the dbdiagram.io screenshot); `schema.sql` runs on empty PG14, **no extensions**. `sh schema/test_schema.sh` loads it into a fresh DB and runs **34 constraint tests** (`out/constraint_tests.txt`).
+- **Files:** `rideloop.dbml` + `erd_dbdiagram.png` (dbdiagram.io export, 12 tables); `schema.sql` runs on empty PG14, **no extensions**. `sh schema/test_schema.sh` loads it into a fresh DB and runs **34 constraint tests** (`out/constraint_tests.txt`).
 - **Tables:** `currencies`, `cities`, `districts`, `fx_rates`, `cancel_reasons`, `riders`, `drivers`, `vehicles`, `ride_requests`, `trips`, `trip_ratings`, `driver_last_location`.
 - **Key rules:**
   - `trips.request_id UNIQUE`.
