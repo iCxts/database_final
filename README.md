@@ -149,9 +149,35 @@ psql -X -d rideloop -f data/refresh_locations.sql
 psql -X -d rideloop -f queries/queries.sql          # after indexes
 psql -X -d rideloop -f queries/q1_index_demo.sql    # optional: Q1 with the GiST index forced (demo only)
 sh critical/race_test.sh                         # D4 concurrency test
+psql -X -v ON_ERROR_STOP=1 -d rideloop -f security/access.sql   # roles, column grants, RLS (undo: security/drop_access.sql)
+psql -X -d rideloop -f security/test_access.sql     # 46 access tests, all run under SET ROLE
 ```
 
 Q1 only sees drivers pinged in the last 60 seconds, so run `refresh_locations.sql` right before the query file. Each question's cross-check prints `ok = t` when the query and its independent recomputation agree.
+
+## Who can see what (access control)
+
+`security/access.sql` sits on top of the schema as a separate layer. Roles are server-wide, so this is kept out of `schema.sql`, which must run on an empty database again and again. Tests: `security/test_access.sql` → `out/access_tests.txt` (**46 PASS, 0 FAIL**).
+
+| Role | Rows it sees | Columns hidden | Writes |
+|---|---|---|---|
+| `rideloop_rider_app` | own requests, trips, ratings; the driver of own trips; driver position only during an active trip | driver email/phone/licence | book a ride, cancel own **open** request, rate |
+| `rideloop_driver_app` | own row and vehicles, own trips, **open** requests in own city | rider email/phone | own location ping, trip progress; accepting a ride **only** via `accept_ride()` |
+| `rideloop_ops_bcn` / `_sg` | everything in **its city** (via `staff_city`) | none (ops has to call people) | `drivers.status` only (suspend) |
+| `rideloop_analyst` | all rows, both cities | names, email, phone, licence, plate, exact GPS, routes, rating comments | none (and read-only by default) |
+
+How it is enforced:
+- **Column grants** decide which tables and columns a role may touch. They are an allow-list: nothing is granted to start with, so `SELECT *` fails.
+- **Row-level security** decides which rows, and the default is deny: without `rideloop.rider_id`, the rider sees 0 rows. RLS is turned on for **every** table with personal data, so a child table cannot leak what its parent hides.
+- **`accept_ride()`** is the D4 statement inside a `SECURITY DEFINER` function, with a fixed `search_path` and EXECUTE granted only to drivers. The driver id comes from the session, not from a parameter.
+- **Hardening:**
+  - no CONNECT/TEMP for PUBLIC;
+  - no CREATE in `public`;
+  - every role is NOLOGIN, so there are no passwords in the repo.
+- **Limits:**
+  - The app sets `rideloop.rider_id`, and anyone holding the role can change it. So this protects against app bugs, not against someone with a raw SQL shell on that role. The fix is a signed token checked in the database, or one login role per user.
+  - The owner and superusers bypass RLS. That is why the seed, D3 and D4 still work unchanged, and why the app must never connect as the owner.
+  - A driver can still type their own fare.
 
 ## Timeline
 
