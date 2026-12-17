@@ -78,9 +78,9 @@
         <li><b>Core:</b> ride_requests → trips (one trip per accepted request) → trip_ratings</li>
         <li><b>Live:</b> driver_last_location (UNLOGGED, one row per driver)</li>
       </ul>
-      <p style="font-size:18px; color:#3a4658; margin-top:16px">Full DBML and ERD: <code>schema/rideloop.dbml</code>, <code>schema/erd.png</code></p>
+      <p style="font-size:18px; color:#3a4658; margin-top:16px">Full DBML and ERD: <code>schema/rideloop.dbml</code>, <code>schema/erd_dbdiagram.png</code></p>
     </div>
-    <div><img class="erd" src="erd.png" alt="ERD"></div>
+    <div><img class="erd" src="erd_dbdiagram.png" alt="ERD (dbdiagram.io)"></div>
   </div>
 </section>
 
@@ -220,7 +220,7 @@ INSERT INTO trips (...);   -- UNIQUE(request_id) and the active-trip index back 
     <li><b>Q1 index not chosen at this size.</b> The GiST path works when forced; it becomes the default as drivers grow.</li>
     <li><b>Analytics</b> (Q3–Q8) need a materialised view or DuckDB, not more indexes.</li>
     <li><b>Live table has no backup by design.</b> RPO 0 applies to trips and fares only.</li>
-    <li><b>Not verified yet:</b> the dbdiagram.io screenshot; this deck's speaker split.</li>
+    <li><b>Still open:</b> presenter split (slide 1); speaker notes are in <code>slides/speaker_notes.md</code>.</li>
   </ul>
 </section>
 
