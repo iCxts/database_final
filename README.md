@@ -9,11 +9,11 @@ Target: **PostgreSQL 14, no extensions required.** Live driver locations are one
 |---|---|---|
 | D1 | Requirements (1–2 pages) | `docs/D1_requirements.md` |
 | D2 | Schema: DBML + screenshot, `schema.sql`, normal-form note | `schema/rideloop.dbml`, `schema/erd.png`, `schema/schema.sql`, `docs/D2_normal_form.md` |
-| D3 | Data + 8 queries + EXPLAIN before/after | `data/gen_seed.py` → `data/seed.sql`, `queries/queries.sql`, `queries/indexes.sql`, `out/` |
+| D3 | Data + 8 queries + EXPLAIN before/after | `data/gen_seed.py` → `data/seed.sql.gz`, `queries/queries.sql`, `queries/indexes.sql`, `queries/q1_index_demo.sql`, `out/d3_*.txt` |
 | D4 | Critical write: one request accepted by exactly one driver | `critical/accept_ride.sql`, `critical/race_test.sh`, `out/race_test.txt` |
 | D5 | Architecture Decision Records | `docs/D5_ADR.md`, `bench/` (measurements), `docs/S12_workshop.md` |
-| D6 | AI log (≥ 5 entries) | `docs/D6_ai_log.md` |
-| D7 | Slides (max 12) | `slides/` |
+| D6 | AI log (≥ 5 entries) | `docs/D6_ai_log.md` (12 entries) |
+| D7 | Slides (max 12) | `slides/deck.html` → `slides/RideLoop_D7_slides.pdf` (12 slides) |
 
 Design spec: [`docs/design.md`](docs/design.md)
 
@@ -106,7 +106,7 @@ Design spec: [`docs/design.md`](docs/design.md)
 
 ### D6: AI log (≥ 5 entries) · 5 pts
 - Each entry: prompt, what was wrong, how we checked it.
-- Entries so far (see `docs/D6_ai_log.md`):
+- Entries (12 in total, see `docs/D6_ai_log.md`); the four headline examples:
   - `earthdistance` needs superuser;
   - tests that passed for the wrong reason;
   - an AI migration's false "HOT" claim;
@@ -142,11 +142,16 @@ sh schema/test_schema.sh                         # D2: fresh DB + 34 constraint 
 createdb rideloop
 psql -v ON_ERROR_STOP=1 -d rideloop -f schema/schema.sql
 gunzip -c data/seed.sql.gz | psql -v ON_ERROR_STOP=1 -d rideloop   # or: python3 data/gen_seed.py && psql ... -f data/seed.sql
-psql -d rideloop -f queries/queries.sql          # before indexes
-psql -v ON_ERROR_STOP=1 -d rideloop -f queries/indexes.sql
-psql -d rideloop -f queries/queries.sql          # after indexes
+psql -X -d rideloop -f data/refresh_locations.sql   # live positions "as of now" (Q1 needs them)
+psql -X -d rideloop -f queries/queries.sql          # before indexes (Q1 uses the same 60 s window)
+psql -X -d rideloop -f queries/indexes.sql          # D3 performance indexes
+psql -X -d rideloop -f data/refresh_locations.sql
+psql -X -d rideloop -f queries/queries.sql          # after indexes
+psql -X -d rideloop -f queries/q1_index_demo.sql    # optional: Q1 with the GiST index forced (demo only)
 sh critical/race_test.sh                         # D4 concurrency test
 ```
+
+Q1 only sees drivers pinged in the last 60 seconds, so run `refresh_locations.sql` right before the query file. Each question's cross-check prints `ok = t` when the query and its independent recomputation agree.
 
 ## Timeline
 
