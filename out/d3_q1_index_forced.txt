@@ -1,0 +1,18 @@
+# Q1 with enable_seqscan=off (FORCED, demonstration only; the real planner choice is in out/d3_after.txt)
+SET
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.14..38.05 rows=50 width=12) (actual time=0.139..0.392 rows=50 loops=1)
+   Buffers: shared hit=195
+   ->  Index Scan using driver_last_location_pos_gist on driver_last_location l  (cost=0.14..102.48 rows=135 width=12) (actual time=0.138..0.383 rows=50 loops=1)
+         Order By: (pos <-> '(2.17,41.387)'::point)
+         Filter: (is_online AND is_available AND (updated_at > (now() - '00:01:00'::interval)))
+         Rows Removed by Filter: 64
+         Buffers: shared hit=195
+ Planning:
+   Buffers: shared hit=106
+ Planning Time: 0.904 ms
+ Execution Time: 0.455 ms
+(11 rows)
+
+RESET

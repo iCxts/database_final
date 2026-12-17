@@ -1,0 +1,68 @@
+# RERUN of critical/race_test.sh on 2026-12-17 (NOT the committed out/race_test.txt, which the ADR quotes)
+# Correctness held (200/200 exactly one winner; broken version gives 3 drivers). Timing-dependent figures moved:
+# overlap 139/200 (committed 149), Part 1b lock waiters not caught this run (0 rows, committed 2).
+=== Part 1: drivers 601, 602, 603 press Accept on request 201 at the same moment ===
+  driver 601: 0 rows -> already taken / not eligible
+  driver 602: 0 rows -> already taken / not eligible
+  driver 603: WON (1 trip row)
+ driver_id |    released     |    finished     | won 
+-----------+-----------------+-----------------+-----
+       603 | 09:31:24.114125 | 09:31:24.139056 | t
+       601 | 09:31:24.114125 | 09:31:24.139647 | f
+       602 | 09:31:24.114125 | 09:31:24.140040 | f
+(3 rows)
+
+ request_id |  status  | trip_id | driver_id 
+------------+----------+---------+-----------
+        201 | accepted |       1 |       603
+(1 row)
+
+=== Part 1b: driver 604 accepts request 203 and keeps the transaction open 2 s ===
+-- while 604 holds the request row, the other two sessions wait:
+ pid | wait_event_type | wait_event | state 
+-----+-----------------+------------+-------
+(0 rows)
+
+  driver 604: WON (1 trip row)
+  driver 605: 0 rows -> already taken / not eligible
+  driver 606: 0 rows -> already taken / not eligible
+
+=== Part 2: stress, 200 requests x 3 drivers released together (10 batches of 20) ===
+ requests_accepted | trips_created | requests_with_2plus_trips | accepted_without_trip 
+-------------------+---------------+---------------------------+-----------------------
+               200 |           200 |                         0 |                     0
+(1 row)
+
+ requests | attempts | exactly_one_winner | median_release_spread_ms | max_release_spread_ms | requests_with_true_overlap 
+----------+----------+--------------------+--------------------------+-----------------------+----------------------------
+      200 |      600 |                200 |                    13.74 |                300.12 |                        139
+(1 row)
+
+=== Part 3: driver 607 taps Accept on requests 204, 205, 206 at the same moment ===
+  request 204: ERROR violates unique constraint "trips_one_active_per_driver"
+  request 205: ERROR violates unique constraint "trips_one_active_per_driver"
+  request 206: WON
+ request_id |  status  | driver_id 
+------------+----------+-----------
+        204 | open     |          
+        205 | open     |          
+        206 | accepted |       607
+(3 rows)
+
+-> one trip; the other two requests are still open for other drivers
+=== Part 4: ops suspends the driver at the same moment the driver accepts ===
+-- 4a: v1 statement (driver row not locked)
+  driver 608 is now suspended, trips for request 207: 1
+-- 4b: current statement (FOR SHARE on driver and vehicle)
+  driver 609 is now suspended, trips for request 208: 0
+-> v1 gives a trip to a driver who is suspended at commit time; the current statement waits, re-checks, and refuses
+
+=== Part 5: BROKEN version for contrast: check status, then insert (no lock, no UNIQUE) ===
+ request_id | driver_id |       at        
+------------+-----------+-----------------
+        202 |       603 | 09:32:03.572248
+        202 |       602 | 09:32:03.572836
+        202 |       601 | 09:32:03.572927
+(3 rows)
+
+-> the broken version gives one request to 3 drivers
