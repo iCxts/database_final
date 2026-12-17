@@ -6,222 +6,328 @@
 <style>
   @page { size: 1280px 720px; margin: 0; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1d2330; background: #ddd; }
-  .slide { width: 1280px; height: 720px; padding: 56px 72px; background: #fff; position: relative;
-           overflow: hidden; page-break-after: always; margin: 0 auto 24px; }
-  @media print { body { background: #fff; } .slide { margin: 0; box-shadow: none; } }
-  .slide:last-child { page-break-after: auto; }
-  h1 { font-size: 40px; margin: 0 0 18px; color: #0b3d61; }
-  h2 { font-size: 34px; margin: 0 0 22px; color: #0b3d61; }
-  p, li { font-size: 22px; line-height: 1.4; }
-  ul { margin: 0; padding-left: 26px; }
-  li { margin-bottom: 8px; }
-  .kicker { font-size: 16px; letter-spacing: 2px; text-transform: uppercase; color: #6b7a8c; margin-bottom: 8px; }
-  .foot { position: absolute; left: 72px; right: 72px; bottom: 26px; font-size: 14px; color: #6b7a8c; }
-  .big { font-size: 64px; font-weight: 700; color: #0b3d61; line-height: 1.05; }
-  .stat { display: inline-block; width: 30%; margin-right: 2%; vertical-align: top; background: #f2f6fa;
-          border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
-  .stat b { display: block; font-size: 36px; color: #0b3d61; }
-  .stat span { font-size: 18px; color: #3a4658; }
-  table { border-collapse: collapse; width: 100%; font-size: 19px; }
-  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #d8e0ea; }
-  th { background: #0b3d61; color: #fff; font-weight: 600; }
-  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
-  .ok { color: #137333; font-weight: 700; }
-  .warn { color: #b06000; font-weight: 700; }
-  code { font-family: Menlo, monospace; font-size: 0.9em; background: #eef2f6; padding: 1px 6px; border-radius: 4px; }
-  pre { font-family: Menlo, monospace; font-size: 18px; background: #f4f6f9; padding: 16px 18px; border-radius: 8px; margin: 0; line-height: 1.35; }
-  .two { display: flex; gap: 40px; }
-  .two > div { flex: 1; }
-  .two > div { min-width: 0; }
-  img.erd { display: block; width: 100%; height: auto; max-height: 540px; object-fit: contain; border: 1px solid #d8e0ea; }
+  :root { --navy:#0b3d61; --teal:#0e7c86; --ink:#1d2330; --mute:#5b6878; --line:#d8e0ea;
+          --soft:#f2f6fa; --ok:#15803d; --okbg:#e8f5ec; --bad:#c2410c; --badbg:#fdeee4; }
+  body { margin:0; font-family:-apple-system,"Helvetica Neue",Arial,sans-serif; color:var(--ink); background:#ddd; }
+  .slide { width:1280px; height:720px; padding:52px 72px; background:#fff; position:relative;
+           overflow:hidden; page-break-after:always; margin:0 auto 24px; }
+  @media print { body { background:#fff; } .slide { margin:0; } }
+  .slide:last-child { page-break-after:auto; }
+  .kicker { font-size:15px; letter-spacing:2px; text-transform:uppercase; color:var(--teal); font-weight:700; margin-bottom:6px; }
+  h2 { font-size:38px; margin:0 0 28px; color:var(--navy); line-height:1.15; }
+  p { font-size:22px; line-height:1.4; margin:0; }
+  .sub { font-size:20px; color:var(--mute); }
+  .foot { position:absolute; left:72px; right:72px; bottom:22px; font-size:13px; color:#8a96a6; }
+  .who { position:absolute; right:72px; top:52px; font-size:14px; color:#8a96a6; }
+  code { font-family:Menlo,monospace; font-size:.88em; background:#eef2f6; padding:1px 6px; border-radius:4px; }
+  .row { display:flex; gap:22px; }
+  .row > * { flex:1; min-width:0; }
+  .card { background:var(--soft); border-radius:14px; padding:20px 22px; }
+  .card h3 { margin:0 0 6px; font-size:21px; color:var(--navy); }
+  .card p { font-size:18px; color:#3a4658; }
+  .num { font-size:54px; font-weight:800; color:var(--navy); line-height:1; }
+  .num.ok { color:var(--ok); } .num.bad { color:var(--bad); }
+  .lbl { font-size:18px; color:#3a4658; margin-top:8px; line-height:1.3; }
+  .ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+  .pill { display:inline-block; padding:6px 14px; border-radius:999px; font-size:17px; font-weight:700; }
+  .pill.ok { background:var(--okbg); color:var(--ok); } .pill.bad { background:var(--badbg); color:var(--bad); }
+  .grid { display:grid; gap:16px; }
+  .g2 { grid-template-columns:1fr 1fr; } .g3 { grid-template-columns:1fr 1fr 1fr; } .g4 { grid-template-columns:repeat(4,1fr); }
+  .rule { display:flex; gap:14px; align-items:flex-start; background:var(--soft); border-radius:12px; padding:16px 18px; }
+  .rule .x { flex:none; width:34px; height:34px; border-radius:50%; background:var(--badbg); color:var(--bad);
+             font-weight:800; font-size:20px; display:flex; align-items:center; justify-content:center; }
+  .rule b { display:block; font-size:19px; margin-bottom:3px; }
+  .rule span { font-size:16px; color:var(--mute); }
+  .q { background:var(--soft); border-radius:12px; padding:14px 16px; position:relative; }
+  .q .n { font-size:14px; font-weight:800; color:var(--teal); }
+  .q .t { font-size:16px; color:#3a4658; margin:2px 0 8px; min-height:40px; }
+  .q .a { font-size:22px; font-weight:800; color:var(--navy); }
+  .q .c { font-size:14px; color:var(--ok); margin-top:6px; font-weight:600; }
+  svg text { font-family:-apple-system,"Helvetica Neue",Arial,sans-serif; }
+  img.erd { display:block; width:100%; height:auto; max-height:560px; object-fit:contain; }
 </style>
 </head>
 <body>
 
-<!-- 1 -->
-<section class="slide">
-  <div class="kicker">Database design · Case 2 · final project</div>
-  <div class="big">RideLoop</div>
-  <p style="margin-top:24px">Scooter and car ride sharing in <b>Barcelona</b> (EUR) and <b>Singapore</b> (SGD).<br>
-  One PostgreSQL 14 database, no extensions, measured design decisions.</p>
-  <p style="margin-top:40px; font-size:20px; color:#3a4658">Presenters: <span class="warn">[team to assign]</span></p>
-  <div class="foot">Defence: Fri 18 Dec · Submitted: Thu 17 Dec 17:00</div>
-</section>
-
-<!-- 2 -->
-<section class="slide">
-  <div class="kicker">D1 · case and numbers</div>
-  <h2>The load is mostly location pings, not trips</h2>
-  <div>
-    <div class="stat"><b>400 writes/s</b><span>driver pings: 2,000 online drivers × 1 every 5 s (34.6M/day)</span></div>
-    <div class="stat"><b>30k / day</b><span>ride requests; about 24k trips/day</span></div>
-    <div class="stat"><b>~240 reads/s</b><span>rider tracking at peak; ~1,200 active trips at peak</span></div>
+<!-- 1 Title -->
+<section class="slide" style="background:linear-gradient(135deg,#0b3d61 0%,#0e5f86 60%,#0e7c86 100%); color:#fff">
+  <div class="kicker" style="color:#9fe3e8">Database design · Case 2 · Final project</div>
+  <div style="font-size:96px; font-weight:800; margin-top:70px; letter-spacing:-1px">RideLoop</div>
+  <p style="font-size:28px; margin-top:16px; color:#dbeef5">Scooter &amp; car rides in Barcelona and Singapore,<br>on one PostgreSQL database.</p>
+  <svg width="520" height="70" style="margin-top:40px" viewBox="0 0 520 70">
+    <circle cx="20" cy="35" r="14" fill="#9fe3e8"/><text x="44" y="42" font-size="20" fill="#fff">Barcelona · EUR</text>
+    <line x1="210" y1="35" x2="300" y2="35" stroke="#9fe3e8" stroke-width="3" stroke-dasharray="6 6"/>
+    <circle cx="324" cy="35" r="14" fill="#9fe3e8"/><text x="348" y="42" font-size="20" fill="#fff">Singapore · SGD</text>
+  </svg>
+  <div style="position:absolute; left:72px; bottom:56px; font-size:22px; line-height:1.6">
+    <b>Kittiphon Phonphan (Mek)</b><br><b>Korn-ake Suvarattananon (Shin)</b>
   </div>
-  <ul>
-    <li><b>Freshness:</b> live position ≤ 5 s; analytics hourly or daily.</li>
-    <li><b>Downtime:</b> 99.9% (43 min/month max), RTO ≤ 2 min, <b>RPO 0</b> for trips and fares.</li>
-    <li><b>Retention:</b> trips 5 years; routes 1 year; off-trip pings 0 days.</li>
-  </ul>
-  <div class="foot">Source: docs/D1_requirements.md. Seed data is a scaled-down copy, not these volumes.</div>
+  <div style="position:absolute; right:72px; bottom:58px; font-size:16px; color:#b9dbe6">Defence · Fri 18 Dec 2026</div>
 </section>
 
-<!-- 3 -->
+<!-- 2 Numbers -->
 <section class="slide">
-  <div class="kicker">D2 · schema</div>
-  <h2>12 tables, 3NF except where a constraint guards the copy</h2>
-  <div class="two">
-    <div>
-      <ul>
-        <li><b>Reference:</b> currencies, cities, districts, fx_rates, cancel_reasons</li>
-        <li><b>People:</b> riders, drivers, vehicles</li>
-        <li><b>Core:</b> ride_requests → trips (one trip per accepted request) → trip_ratings</li>
-        <li><b>Live:</b> driver_last_location (UNLOGGED, one row per driver)</li>
-      </ul>
-      <p style="font-size:18px; color:#3a4658; margin-top:16px">Full DBML and ERD: <code>schema/rideloop.dbml</code>, <code>schema/erd_dbdiagram.png</code></p>
+  <div class="who">Mek</div>
+  <div class="kicker">D1 · The case in numbers</div>
+  <h2>Most of the work is drivers saying "I'm here"</h2>
+  <div class="row" style="align-items:center">
+    <div style="flex:1.25">
+      <svg width="640" height="300" viewBox="0 0 640 300">
+        <text x="0" y="22" font-size="18" fill="#5b6878">Writes per second at peak</text>
+        <text x="0" y="78" font-size="19" fill="#1d2330" font-weight="700">Location pings</text>
+        <rect x="170" y="56" width="440" height="34" rx="6" fill="#0e7c86"/>
+        <text x="600" y="80" font-size="20" fill="#fff" text-anchor="end" font-weight="800">400 / s</text>
+        <text x="0" y="140" font-size="19" fill="#1d2330" font-weight="700">Trips, ratings…</text>
+        <rect x="170" y="118" width="6" height="34" rx="2" fill="#0b3d61"/>
+        <text x="186" y="142" font-size="20" fill="#0b3d61" font-weight="800">≈ 5 / s</text>
+        <text x="0" y="200" font-size="17" fill="#5b6878">2,000 online drivers × 1 ping every 5 s = 34.6 million pings a day.</text>
+        <text x="0" y="228" font-size="17" fill="#5b6878">Only the <tspan font-weight="700" fill="#1d2330">latest</tspan> position matters, so we keep one row per driver.</text>
+      </svg>
     </div>
-    <div><img class="erd" src="erd_dbdiagram.png" alt="ERD (dbdiagram.io)"></div>
+    <div style="flex:.75; display:flex; flex-direction:column; gap:14px">
+      <div class="card"><div class="num" style="font-size:42px">30k</div><div class="lbl">ride requests a day<br>(~24k become trips)</div></div>
+      <div class="card"><div class="num" style="font-size:42px">≤ 5 s</div><div class="lbl">how fresh a driver's position must be</div></div>
+      <div class="card"><div class="num" style="font-size:42px">0 lost</div><div class="lbl">trips or fares if the server crashes<br>(down max 43 min / month)</div></div>
+    </div>
   </div>
+  <div class="foot">Source: docs/D1_requirements.md. Our seed data is a smaller copy of these volumes.</div>
 </section>
 
-<!-- 4 -->
+<!-- 3 ERD -->
 <section class="slide">
-  <div class="kicker">D2 · the rules that must never break</div>
-  <h2>Each rule is enforced by the database, and tested</h2>
-  <table>
-    <tr><th>Must never happen</th><th>Enforced by</th></tr>
-    <tr><td>A request accepted by 2 drivers</td><td><code>trips.request_id UNIQUE</code>, conditional UPDATE (D4)</td></tr>
-    <tr><td>A driver with 2 active trips</td><td>partial unique index on active trips per driver</td></tr>
-    <tr><td>A rating outside 1–5</td><td>CHECK; trigger: rating only for a completed trip</td></tr>
-    <tr><td>A completed trip without a fare</td><td>CHECK tying status to fare and timestamps</td></tr>
-    <tr><td>Trip for a non-accepted request</td><td>trigger on trips</td></tr>
-    <tr><td>Vehicle of the wrong driver or type</td><td>composite FKs</td></tr>
-  </table>
-  <p style="margin-top:22px"><span class="ok">34 of 34 constraint tests PASS</span> (<code>out/constraint_tests.txt</code>, rerun today: <code>schema/test_schema.sh</code>)</p>
-</section>
-
-<!-- 5 -->
-<section class="slide">
-  <div class="kicker">D2 · normal form</div>
-  <h2>Six deliberate denormalisations, each with a guard</h2>
-  <table>
-    <tr><th>Copy</th><th>Why</th><th>Guard</th></tr>
-    <tr><td><code>ride_requests.city_id</code></td><td>derivable from the district</td><td>composite FK to districts</td></tr>
-    <tr><td><code>trips.vehicle_type</code></td><td>so the FKs can check type</td><td>composite FKs</td></tr>
-    <tr><td>request status <code>accepted</code></td><td>the row D4 locks</td><td>trigger: trip only for accepted</td></tr>
-    <tr><td><code>pickup_district_id</code></td><td>no PostGIS polygons</td><td>FK to districts</td></tr>
-    <tr><td><code>route jsonb</code></td><td>always read whole</td><td>CHECK: array</td></tr>
-    <tr><td><code>driver_last_location</code></td><td>throwaway latest position</td><td>UNLOGGED (ADR-1)</td></tr>
-  </table>
-  <p style="margin-top:22px">Not stored: average rating, trip duration, EUR fare. They are computed, so they can't drift.</p>
-</section>
-
-<!-- 6 -->
-<section class="slide">
-  <div class="kicker">D3 · data</div>
-  <h2>Six months of seeded activity, same seed every run</h2>
-  <div>
-    <div class="stat"><b>159,895</b><span>ride requests, 14 Jun – 15 Dec 2026</span></div>
-    <div class="stat"><b>128,119</b><span>trips (115,360 completed, 12,759 cancelled)</span></div>
-    <div class="stat"><b>5,000 / 400</b><span>riders / drivers; 80,845 ratings</span></div>
+  <div class="who">Mek</div>
+  <div class="kicker">D2 · Schema</div>
+  <h2>12 tables. A request becomes at most one trip.</h2>
+  <div class="row" style="gap:36px">
+    <div style="flex:.62">
+      <svg width="420" height="430" viewBox="0 0 420 430">
+        <defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0e7c86"/></marker></defs>
+        <rect x="0" y="0" width="300" height="62" rx="10" fill="#f2f6fa"/>
+        <text x="18" y="27" font-size="19" font-weight="700" fill="#0b3d61">rider asks</text><text x="18" y="50" font-size="16" fill="#5b6878">ride_requests</text>
+        <line x1="150" y1="64" x2="150" y2="102" stroke="#0e7c86" stroke-width="3" marker-end="url(#ar)"/>
+        <rect x="0" y="108" width="300" height="62" rx="10" fill="#f2f6fa"/>
+        <text x="18" y="135" font-size="19" font-weight="700" fill="#0b3d61">one driver accepts</text><text x="18" y="158" font-size="16" fill="#5b6878">trips (UNIQUE request)</text>
+        <line x1="150" y1="172" x2="150" y2="210" stroke="#0e7c86" stroke-width="3" marker-end="url(#ar)"/>
+        <rect x="0" y="216" width="300" height="62" rx="10" fill="#f2f6fa"/>
+        <text x="18" y="243" font-size="19" font-weight="700" fill="#0b3d61">rider rates it</text><text x="18" y="266" font-size="16" fill="#5b6878">trip_ratings</text>
+        <rect x="0" y="310" width="300" height="62" rx="10" fill="#e6f4f5" stroke="#0e7c86" stroke-dasharray="5 4"/>
+        <text x="18" y="337" font-size="19" font-weight="700" fill="#0e7c86">where is each driver now</text><text x="18" y="360" font-size="16" fill="#5b6878">driver_last_location (UNLOGGED)</text>
+        <text x="0" y="410" font-size="15" fill="#8a96a6">+ riders, drivers, vehicles, cities, districts,</text>
+        <text x="0" y="428" font-size="15" fill="#8a96a6">  currencies, fx_rates, cancel_reasons</text>
+      </svg>
+    </div>
+    <div style="flex:1"><img class="erd" src="erd_dbdiagram.png" alt="ERD (dbdiagram.io)"></div>
   </div>
-  <ul>
-    <li>Generator: <code>data/gen_seed.py</code>, fixed seed (20261218). Regenerating gives a byte-identical file.</li>
-    <li>Realism checks: the top rider has 144 trips, 0 overlapping rides, 0 trips without an FX rate.</li>
-    <li>Live positions: <code>data/refresh_locations.sql</code> stands in for the Redis flush.</li>
-  </ul>
+  <div class="foot">Full diagram: schema/rideloop.dbml · schema/erd_dbdiagram.png</div>
 </section>
 
-<!-- 7 -->
+<!-- 4 Rules -->
 <section class="slide">
-  <div class="kicker">D3 · the 8 questions, with cross-checks</div>
-  <h2>All eight answered; all eight cross-checks pass</h2>
-  <table>
-    <tr><th>#</th><th>Question</th><th>Headline result</th><th>Cross-check</th></tr>
-    <tr><td>Q1</td><td>Nearest available drivers</td><td class="n">top 5 within 0.93 km</td><td class="ok">KNN = brute force</td></tr>
-    <tr><td>Q2</td><td>Rider history</td><td class="n">179 requests</td><td class="ok">count + sort order</td></tr>
-    <tr><td>Q3</td><td>Trips and revenue per city per day</td><td class="n">€1,395,906.84 total</td><td class="ok">no FX gaps; EUR total matches per trip</td></tr>
-    <tr><td>Q4</td><td>Avg pickup time per district</td><td class="n">380 s overall</td><td class="ok">weighted mean = overall</td></tr>
-    <tr><td>Q5</td><td>Drivers rated &lt; 4.2 with &gt; 50 trips</td><td class="n">34 drivers</td><td class="ok">same set, sum÷count</td></tr>
-    <tr><td>Q6</td><td>Peak hours per city</td><td class="n">Barcelona 18:00, Singapore 18:00</td><td class="ok">all 159,895 requests bucketed</td></tr>
-    <tr><td>Q7</td><td>Cancellation rate by reason</td><td class="n">9.96% overall</td><td class="ok">reasons add up per city</td></tr>
-    <tr><td>Q8</td><td>Repeat riders per month</td><td class="n">22,077 rider-months</td><td class="ok">window = group</td></tr>
-  </table>
-  <div class="foot">Full text and output: <code>queries/queries.sql</code>, <code>out/d3_after.txt</code>. Local-time definitions as in the README.</div>
-</section>
-
-<!-- 8 -->
-<section class="slide">
-  <div class="kicker">D3 · performance, before and after the indexes</div>
-  <h2>One index helps Q2 a lot; Q1 stays on a seq scan</h2>
-  <table>
-    <tr><th>Question</th><th>Before</th><th>After</th><th>Plan after</th></tr>
-    <tr><td>Q2 rider history</td><td class="n">21.1 ms (seq scan)</td><td class="n">0.76 ms</td><td>index scan on (rider_id, requested_at DESC)</td></tr>
-    <tr><td>Q1 nearest drivers</td><td class="n">0.28 ms</td><td class="n">0.09 ms</td><td class="warn">planner keeps seq scan (400 rows)</td></tr>
-    <tr><td>Q1, index forced</td><td class="n">n/a</td><td class="n">0.46 ms</td><td>GiST KNN (demo only, <code>out/d3_q1_index_forced.txt</code>)</td></tr>
-  </table>
-  <p style="margin-top:22px">We did not force the index in the real run. At 400 drivers a seq scan is cheaper, and the GiST index is for growth. Single runs on a laptop, so treat small differences as noise.</p>
-</section>
-
-<!-- 9 -->
-<section class="slide">
-  <div class="kicker">D4 · the critical write</div>
-  <h2>One request, one driver: a single conditional statement</h2>
-  <pre>UPDATE ride_requests SET status = 'accepted'
- WHERE request_id = :r AND status = 'open'
- RETURNING ...;      -- 0 rows = already taken
-INSERT INTO trips (...);   -- UNIQUE(request_id) and the active-trip index back it up</pre>
-  <p style="margin-top:22px">Driver and vehicle rows are locked <code>FOR SHARE OF d, v</code>, so a driver suspended during accept cannot win.</p>
-  <table style="margin-top:18px">
-    <tr><th>Race test (committed <code>out/race_test.txt</code>)</th><th class="n">Result</th></tr>
-    <tr><td>200 requests × 3 drivers pressing Accept at once (600 attempts)</td><td class="n ok">200 / 200 exactly one winner</td></tr>
-    <tr><td>One driver tapping 3 requests at once</td><td class="n ok">one trip, two rejected</td></tr>
-    <tr><td>The broken check-then-insert version</td><td class="n warn">one request given to 3 drivers</td></tr>
-  </table>
-</section>
-
-<!-- 10 -->
-<section class="slide">
-  <div class="kicker">D5 · ADR-1</div>
-  <h2>Driver locations in one UNLOGGED table, no Redis</h2>
-  <div>
-    <div class="stat"><b>~1%</b><span>of Postgres capacity used at 400 pings/s (40k upserts/s measured)</span></div>
-    <div class="stat"><b>41 B vs 620 B</b><span>WAL per ping, UNLOGGED vs logged (15× less)</span></div>
-    <div class="stat"><b>No measured hit</b><span>accept latency with 400 pings/s + 240 reads/s on the primary</span></div>
+  <div class="who">Mek</div>
+  <div class="kicker">D2 · Rules that must never break</div>
+  <h2>The database blocks the bad cases, not the app</h2>
+  <div class="grid g2" style="gap:14px">
+    <div class="rule"><div class="x">✕</div><div><b>One request, two drivers</b><span>UNIQUE on trips.request_id</span></div></div>
+    <div class="rule"><div class="x">✕</div><div><b>One driver, two trips at once</b><span>partial unique index on active trips</span></div></div>
+    <div class="rule"><div class="x">✕</div><div><b>A rating of 0 or 6, or for an unfinished trip</b><span>CHECK 1–5 + trigger</span></div></div>
+    <div class="rule"><div class="x">✕</div><div><b>A completed trip with no fare</b><span>CHECK linking status ↔ fare ↔ times</span></div></div>
+    <div class="rule"><div class="x">✕</div><div><b>A trip for a request nobody accepted</b><span>trigger on trips</span></div></div>
+    <div class="rule"><div class="x">✕</div><div><b>Someone else's car, or a scooter for a car ride</b><span>composite foreign keys</span></div></div>
   </div>
-  <ul>
-    <li>Our first draft chose Redis "for isolation". The measurement disproved it, so the decision was reopened and then taken on the WAL cost instead.</li>
-    <li><b>Cost we accept:</b> after a crash the table is empty for ~5 s; tracking reads must hit the primary.</li>
-    <li><b>Revisit Redis if:</b> online drivers exceed ~10,000, tracking needs replicas, or accept p99 rises under ping load.</li>
-  </ul>
-  <div class="foot">Source: docs/D5_ADR.md, out/d5_bench.txt, out/d5_isolation.txt</div>
+  <div style="margin-top:26px; display:flex; align-items:center; gap:18px">
+    <span class="pill ok" style="font-size:22px; padding:10px 20px">34 / 34 tests pass</span>
+    <p class="sub">Each test tries to break one rule on an empty database, and checks <b>which</b> rule stopped it.</p>
+  </div>
+  <div class="foot">schema/test_schema.sh → out/constraint_tests.txt</div>
 </section>
 
-<!-- 11 -->
+<!-- 5 Copies -->
 <section class="slide">
-  <div class="kicker">D5 · ADR-2 and what the AI got wrong</div>
-  <h2>Our own AI review caught real bugs in our design</h2>
-  <table>
-    <tr><th>Where</th><th>What the AI proposed or we wrote</th><th>What was wrong, and how we checked</th></tr>
-    <tr><td>Extensions</td><td><code>earthdistance</code></td><td>Not trusted on PG14 (superuser only). Switched to built-in <code>point</code> + GiST</td></tr>
-    <tr><td>Accept</td><td>v1 accept with no driver lock</td><td>A driver suspended mid-accept still got the trip. Reproduced, then fixed with <code>FOR SHARE</code></td></tr>
-    <tr><td>Redis</td><td>TTL on each GEO member</td><td>GEO members can't expire. Verified live</td></tr>
-    <tr><td>Tests</td><td>33 constraint tests, "all PASS"</td><td>Two passed for the wrong reason. Fixed and read the constraint name</td></tr>
-  </table>
-  <div class="foot">Full log: docs/D6_ai_log.md (12 entries)</div>
+  <div class="who">Mek</div>
+  <div class="kicker">D2 · Normal form</div>
+  <h2>3NF, with 6 copies we kept on purpose</h2>
+  <p class="sub" style="margin:-12px 0 22px">A copy is only allowed if a constraint stops it from going out of sync.</p>
+  <div class="grid g3">
+    <div class="card"><h3><code>city_id</code> on requests</h3><p>Faster per-city reports.<br><span class="ok">Guard:</span> FK (district, city) must match.</p></div>
+    <div class="card"><h3><code>vehicle_type</code> on trips</h3><p>Lets the FK check the car type.<br><span class="ok">Guard:</span> composite FKs.</p></div>
+    <div class="card"><h3>status "accepted"</h3><p>The row the accept locks.<br><span class="ok">Guard:</span> trip only if accepted.</p></div>
+    <div class="card"><h3><code>pickup_district_id</code></h3><p>No map polygons (no PostGIS).<br><span class="ok">Guard:</span> FK to districts.</p></div>
+    <div class="card"><h3><code>route</code> as JSON</h3><p>Always read as a whole.<br><span class="ok">Guard:</span> must be an array.</p></div>
+    <div class="card"><h3>latest location</h3><p>Throwaway, overwritten every 5 s.<br><span class="ok">Guard:</span> UNLOGGED table.</p></div>
+  </div>
+  <p style="margin-top:24px; font-size:19px"><b>Never stored:</b> average rating, trip duration, fare in EUR. We compute them, so they can't be wrong.</p>
 </section>
 
-<!-- 12 -->
+<!-- 6 Data -->
 <section class="slide">
+  <div class="who">Mek</div>
+  <div class="kicker">D3 · Test data</div>
+  <h2>Six months of fake but realistic rides</h2>
+  <svg width="1136" height="300" viewBox="0 0 1136 300">
+    <g font-size="19">
+      <text x="0" y="40" font-weight="700" fill="#1d2330">Ride requests</text>
+      <rect x="230" y="16" width="860" height="38" rx="6" fill="#0b3d61"/><text x="1078" y="42" fill="#fff" text-anchor="end" font-weight="800">159,895</text>
+      <text x="0" y="110" font-weight="700" fill="#1d2330">Trips</text>
+      <rect x="230" y="86" width="689" height="38" rx="6" fill="#0e5f86"/><text x="907" y="112" fill="#fff" text-anchor="end" font-weight="800">128,119</text>
+      <text x="0" y="180" font-weight="700" fill="#1d2330">Completed</text>
+      <rect x="230" y="156" width="620" height="38" rx="6" fill="#0e7c86"/><text x="838" y="182" fill="#fff" text-anchor="end" font-weight="800">115,360</text>
+      <text x="0" y="250" font-weight="700" fill="#1d2330">Rated</text>
+      <rect x="230" y="226" width="435" height="38" rx="6" fill="#5fb3b9"/><text x="653" y="252" fill="#fff" text-anchor="end" font-weight="800">80,845</text>
+    </g>
+  </svg>
+  <div class="row" style="margin-top:18px">
+    <div class="card"><h3>5,000 riders · 400 drivers</h3><p>14 Jun – 15 Dec 2026, both cities</p></div>
+    <div class="card"><h3>Same data every run</h3><p>Fixed random seed: rebuilding gives an identical file</p></div>
+    <div class="card"><h3>Sanity checks</h3><p>0 overlapping rides · 0 trips without an exchange rate</p></div>
+  </div>
+  <div class="foot">data/gen_seed.py → data/seed.sql.gz</div>
+</section>
+
+<!-- 7 Questions -->
+<section class="slide">
+  <div class="who">Mek</div>
+  <div class="kicker">D3 · The 8 business questions</div>
+  <h2>8 answers, each checked a second way</h2>
+  <div class="grid g4">
+    <div class="q"><div class="n">Q1</div><div class="t">Nearest free drivers</div><div class="a">5 within 0.93 km</div><div class="c">✓ same as brute force</div></div>
+    <div class="q"><div class="n">Q2</div><div class="t">A rider's trip history</div><div class="a">179 requests</div><div class="c">✓ count + order</div></div>
+    <div class="q"><div class="n">Q3</div><div class="t">Trips &amp; revenue per city per day</div><div class="a">€1,395,906.84</div><div class="c">✓ no missing FX rates</div></div>
+    <div class="q"><div class="n">Q4</div><div class="t">Average pickup wait</div><div class="a">380 s</div><div class="c">✓ districts add up</div></div>
+    <div class="q"><div class="n">Q5</div><div class="t">Drivers rated &lt; 4.2 (50+ trips)</div><div class="a">34 drivers</div><div class="c">✓ same set by hand</div></div>
+    <div class="q"><div class="n">Q6</div><div class="t">Busiest hour (local time)</div><div class="a">18:00 both</div><div class="c">✓ all requests counted</div></div>
+    <div class="q"><div class="n">Q7</div><div class="t">Cancellations after accept</div><div class="a">9.96%</div><div class="c">✓ reasons add up</div></div>
+    <div class="q"><div class="n">Q8</div><div class="t">Riders with 2+ trips a month</div><div class="a">22,077 rider-months</div><div class="c">✓ window = group by</div></div>
+  </div>
+  <p class="sub" style="margin-top:24px">The second check caught two of our own bugs before we submitted (AI log, entry 12).</p>
+  <div class="foot">queries/queries.sql → out/d3_after.txt</div>
+</section>
+
+<!-- 8 Performance -->
+<section class="slide">
+  <div class="who">Shin</div>
+  <div class="kicker">D3 · Speed, before and after indexes</div>
+  <h2>One index made trip history 28× faster</h2>
+  <svg width="1136" height="250" viewBox="0 0 1136 250">
+    <text x="0" y="24" font-size="20" font-weight="700" fill="#1d2330">Q2 · a rider's trip history</text>
+    <text x="0" y="74" font-size="17" fill="#5b6878">before (reads every row)</text>
+    <rect x="250" y="52" width="840" height="34" rx="6" fill="#c2410c"/><text x="1078" y="76" font-size="20" fill="#fff" text-anchor="end" font-weight="800">21.1 ms</text>
+    <text x="0" y="128" font-size="17" fill="#5b6878">after (rider_id, time) index</text>
+    <rect x="250" y="106" width="30" height="34" rx="4" fill="#15803d"/><text x="292" y="130" font-size="20" fill="#15803d" font-weight="800">0.76 ms</text>
+    <text x="0" y="196" font-size="20" font-weight="700" fill="#1d2330">Q1 · nearest drivers</text>
+    <text x="0" y="228" font-size="18" fill="#5b6878">Already 0.1–0.3 ms. With only 400 drivers, reading all rows is cheaper than the map index,</text>
+    <text x="0" y="250" font-size="18" fill="#5b6878">so Postgres skips it. The GiST index is there for when the fleet grows (forced test: 0.46 ms).</text>
+  </svg>
+  <p class="sub" style="margin-top:34px">Lesson: add an index when the plan shows a full scan on a big table, not "just in case".</p>
+  <div class="foot">out/d3_before.txt · out/d3_after.txt · out/d3_q1_index_forced.txt (single laptop runs: small differences are noise)</div>
+</section>
+
+<!-- 9 Critical write -->
+<section class="slide">
+  <div class="who">Shin</div>
+  <div class="kicker">D4 · The critical write</div>
+  <h2>3 drivers press Accept at once. Exactly 1 wins.</h2>
+  <div class="row" style="gap:30px">
+    <div style="flex:1.2">
+      <svg width="640" height="330" viewBox="0 0 640 330">
+        <defs><marker id="a2" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6878"/></marker></defs>
+        <g font-size="18">
+          <rect x="0" y="20" width="130" height="50" rx="10" fill="#f2f6fa"/><text x="65" y="51" text-anchor="middle" font-weight="700">Driver A</text>
+          <rect x="0" y="140" width="130" height="50" rx="10" fill="#f2f6fa"/><text x="65" y="171" text-anchor="middle" font-weight="700">Driver B</text>
+          <rect x="0" y="260" width="130" height="50" rx="10" fill="#f2f6fa"/><text x="65" y="291" text-anchor="middle" font-weight="700">Driver C</text>
+          <line x1="134" y1="45" x2="246" y2="150" stroke="#5b6878" stroke-width="2.5" marker-end="url(#a2)"/>
+          <line x1="134" y1="165" x2="246" y2="165" stroke="#5b6878" stroke-width="2.5" marker-end="url(#a2)"/>
+          <line x1="134" y1="285" x2="246" y2="180" stroke="#5b6878" stroke-width="2.5" marker-end="url(#a2)"/>
+          <rect x="252" y="118" width="170" height="94" rx="12" fill="#0b3d61"/>
+          <text x="337" y="152" text-anchor="middle" fill="#fff" font-weight="700">request #201</text>
+          <text x="337" y="178" text-anchor="middle" fill="#9fe3e8" font-size="16">status = 'open'?</text>
+          <text x="337" y="199" text-anchor="middle" fill="#9fe3e8" font-size="14">row lock: one at a time</text>
+          <line x1="426" y1="140" x2="470" y2="60" stroke="#15803d" stroke-width="3"/>
+          <line x1="426" y1="190" x2="470" y2="270" stroke="#c2410c" stroke-width="3"/>
+          <rect x="474" y="28" width="166" height="64" rx="10" fill="#e8f5ec"/>
+          <text x="557" y="55" text-anchor="middle" fill="#15803d" font-weight="800">A: trip created</text><text x="557" y="78" text-anchor="middle" fill="#15803d" font-size="15">status → accepted</text>
+          <rect x="474" y="238" width="166" height="64" rx="10" fill="#fdeee4"/>
+          <text x="557" y="265" text-anchor="middle" fill="#c2410c" font-weight="800">B, C: 0 rows</text><text x="557" y="288" text-anchor="middle" fill="#c2410c" font-size="15">"already taken"</text>
+        </g>
+      </svg>
+    </div>
+    <div style="flex:.8">
+      <div class="card" style="padding:16px 18px; margin-bottom:12px">
+        <code style="background:none; padding:0; font-size:15px; line-height:1.5; display:block; white-space:pre">UPDATE ride_requests
+   SET status = 'accepted'
+ WHERE request_id = :r
+   AND status = 'open'   ← the key
+RETURNING …  → INSERT INTO trips</code>
+      </div>
+      <p style="font-size:17px; color:#3a4658">One statement: the check and the write can't be split. Backup: <code>UNIQUE(request_id)</code>.</p>
+    </div>
+  </div>
+  <div class="grid g3" style="margin-top:6px">
+    <div class="card" style="padding:14px 18px"><div class="num ok" style="font-size:34px">200 / 200</div><div class="lbl" style="font-size:16px">requests × 3 drivers at once → one winner each</div></div>
+    <div class="card" style="padding:14px 18px"><div class="num ok" style="font-size:34px">0</div><div class="lbl" style="font-size:16px">trips for a driver suspended mid-accept (FOR SHARE)</div></div>
+    <div class="card" style="padding:14px 18px"><div class="num bad" style="font-size:34px">3 drivers</div><div class="lbl" style="font-size:16px">on one request with the naive "check, then insert"</div></div>
+  </div>
+  <div class="foot">critical/accept_ride.sql · critical/race_test.sh → out/race_test.txt</div>
+</section>
+
+<!-- 10 ADR-1 -->
+<section class="slide">
+  <div class="who">Shin</div>
+  <div class="kicker">D5 · ADR-1 · Where live locations go</div>
+  <h2>We planned Redis, measured, and kept Postgres</h2>
+  <svg width="1136" height="150" viewBox="0 0 1136 150">
+    <defs><marker id="a3" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0e7c86"/></marker></defs>
+    <g font-size="18">
+      <rect x="0" y="40" width="210" height="70" rx="12" fill="#f2f6fa"/><text x="105" y="70" text-anchor="middle" font-weight="700">2,000 drivers</text><text x="105" y="94" text-anchor="middle" font-size="15" fill="#5b6878">ping every 5 s</text>
+      <line x1="214" y1="75" x2="400" y2="75" stroke="#0e7c86" stroke-width="3" marker-end="url(#a3)"/><text x="307" y="64" text-anchor="middle" font-size="16" fill="#0e7c86" font-weight="700">400 / s</text>
+      <rect x="406" y="25" width="330" height="100" rx="12" fill="#0b3d61"/><text x="571" y="62" text-anchor="middle" fill="#fff" font-weight="800">driver_last_location</text><text x="571" y="88" text-anchor="middle" fill="#9fe3e8" font-size="16">UNLOGGED · 1 row per driver</text><text x="571" y="110" text-anchor="middle" fill="#9fe3e8" font-size="14">same database as trips</text>
+      <line x1="740" y1="55" x2="900" y2="35" stroke="#0e7c86" stroke-width="3" marker-end="url(#a3)"/>
+      <line x1="740" y1="95" x2="900" y2="115" stroke="#0e7c86" stroke-width="3" marker-end="url(#a3)"/>
+      <rect x="906" y="10" width="230" height="52" rx="10" fill="#f2f6fa"/><text x="1021" y="42" text-anchor="middle" font-size="17">nearest-driver search</text>
+      <rect x="906" y="90" width="230" height="52" rx="10" fill="#f2f6fa"/><text x="1021" y="122" text-anchor="middle" font-size="17">rider tracking 240 / s</text>
+    </g>
+  </svg>
+  <div class="grid g3" style="margin-top:22px">
+    <div class="card"><div class="num" style="font-size:44px">~1%</div><div class="lbl">of what Postgres handled in our test (40,000 updates/s)</div></div>
+    <div class="card"><div class="num" style="font-size:44px">15× less</div><div class="lbl">disk log per ping with UNLOGGED: 41 B instead of 620 B</div></div>
+    <div class="card"><div class="num" style="font-size:44px">No slowdown</div><div class="lbl">for Accept with full ping load, so "Redis for isolation" didn't hold up</div></div>
+  </div>
+  <div class="row" style="margin-top:20px; font-size:18px">
+    <p style="font-size:18px"><span class="bad">Price we pay:</span> after a crash the table is empty for ~5 s, until drivers ping again.</p>
+    <p style="font-size:18px"><span class="ok">Switch to Redis when:</span> more than ~10,000 online drivers, or Accept gets slower under ping load.</p>
+  </div>
+  <div class="foot">docs/D5_ADR.md · out/d5_bench.txt · out/d5_isolation.txt</div>
+</section>
+
+<!-- 11 AI -->
+<section class="slide">
+  <div class="who">Shin</div>
+  <div class="kicker">D5 ADR-2 · D6 · Working with AI</div>
+  <h2>The AI was confident. We checked, and fixed 4 real problems.</h2>
+  <div class="grid g2" style="gap:16px">
+    <div class="card"><h3>"Use the earthdistance extension"</h3><p><span class="bad">✕</span> Needs a superuser on PG14, so schema.sql wouldn't run.<br><span class="ok">✓</span> Built-in <code>point</code> + GiST index instead.</p></div>
+    <div class="card"><h3>Our first Accept statement</h3><p><span class="bad">✕</span> A driver suspended at the same moment still got the trip.<br><span class="ok">✓</span> Reproduced it, fixed with <code>FOR SHARE</code>.</p></div>
+    <div class="card"><h3>"Redis entries expire automatically"</h3><p><span class="bad">✕</span> GEO entries can't expire. We tested it live.<br><span class="ok">✓</span> One more reason to drop Redis.</p></div>
+    <div class="card"><h3>"All 33 tests pass"</h3><p><span class="bad">✕</span> Two passed for the wrong reason.<br><span class="ok">✓</span> Each test now names the rule that stopped it.</p></div>
+  </div>
+  <p class="sub" style="margin-top:22px"><b>ADR-2:</b> we compared 5 ways to make Accept safe (locks, SERIALIZABLE, UNIQUE only…). The single conditional UPDATE won: one round trip, no retries, no error for the losers.</p>
+  <div class="foot">docs/D6_ai_log.md (12 entries) · docs/D5_ADR.md</div>
+</section>
+
+<!-- 12 Limits -->
+<section class="slide">
+  <div class="who">Shin</div>
   <div class="kicker">Limits and next steps</div>
-  <h2>What this design does not yet do</h2>
-  <ul>
-    <li><b>Race timing varies.</b> A rerun today gave 139/200 overlapping (committed run: 149). Correctness held in both runs (<code>out/race_test_rerun.txt</code>).</li>
-    <li><b>Q1 index not chosen at this size.</b> The GiST path works when forced; it becomes the default as drivers grow.</li>
-    <li><b>Analytics</b> (Q3–Q8) need a materialised view or DuckDB, not more indexes.</li>
-    <li><b>Live table has no backup by design.</b> RPO 0 applies to trips and fares only.</li>
-    <li><b>Still open:</b> presenter split (slide 1); speaker notes are in <code>slides/speaker_notes.md</code>.</li>
-  </ul>
+  <h2>What we would do next</h2>
+  <div class="grid g2" style="gap:16px">
+    <div class="rule"><div class="x" style="background:#e6f4f5; color:#0e7c86">1</div><div><b>Reports will get slow as data grows</b><span>Q3–Q8 → hourly materialised view, or DuckDB for analytics</span></div></div>
+    <div class="rule"><div class="x" style="background:#e6f4f5; color:#0e7c86">2</div><div><b>The map index isn't used yet</b><span>It starts paying off when the fleet grows past a few thousand drivers</span></div></div>
+    <div class="rule"><div class="x" style="background:#e6f4f5; color:#0e7c86">3</div><div><b>Race test timing changes per run</b><span>Overlap 149 vs 139 of 200, but correct every time</span></div></div>
+    <div class="rule"><div class="x" style="background:#e6f4f5; color:#0e7c86">4</div><div><b>Singapore is far from one EU server</b><span>~170 ms round trip, so production needs one stack per region</span></div></div>
+  </div>
+  <div style="margin-top:40px; text-align:center">
+    <div style="font-size:30px; font-weight:800; color:#0b3d61">Rules in the database. Decisions from measurements.</div>
+    <div style="font-size:22px; color:#5b6878; margin-top:10px">Thank you · Questions?</div>
+  </div>
 </section>
 
 </body>

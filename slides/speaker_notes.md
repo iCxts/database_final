@@ -1,21 +1,23 @@
 # RideLoop: speaker notes (about 15 min, then Q&A)
 
-Timing follows the README D7 plan. Presenters: `[team to assign]`. Every number is from `out/` or the database; see the source in brackets.
+Slides were redone on 17 Dec: same numbers, more diagrams, plainer titles. Handover Mek → Shin after slide 7: "Shin will show how fast this is, and how Accept stays safe."
+
+Timing follows the README D7 plan. Presenters: **Kittiphon Phonphan (Mek)**, slides 1–7 (about 7:45), and **Korn-ake Suvarattananon (Shin)**, slides 8–12 (about 8:00). Every number is from `out/` or the database; see the source in brackets.
 
 | Slide | Topic | Time | Presenter |
 |---|---|---|---|
-| 1 | Title | 0:15 | [team] |
-| 2 | Case and numbers | 2:00 | [team] |
-| 3 | ERD | 1:30 | [team] |
-| 4 | Must-never-happen rules | 1:30 | [team] |
-| 5 | Denormalisations | 1:00 | [team] |
-| 6 | Data | 0:30 | [team] |
-| 7 | 8 questions and cross-checks | 1:00 | [team] |
-| 8 | Performance, before/after | 1:30 | [team] |
-| 9 | Critical write and race test | 3:00 | [team] |
-| 10 | ADR-1: UNLOGGED, no Redis | 1:30 | [team] |
-| 11 | ADR-2 and AI mistakes | 1:30 | [team] |
-| 12 | Limits and next steps | 0:30 | [team] |
+| 1 | Title | 0:15 | Mek |
+| 2 | Case and numbers | 2:00 | Mek |
+| 3 | ERD | 1:30 | Mek |
+| 4 | Must-never-happen rules | 1:30 | Mek |
+| 5 | Denormalisations | 1:00 | Mek |
+| 6 | Data | 0:30 | Mek |
+| 7 | 8 questions and cross-checks | 1:00 | Mek |
+| 8 | Performance, before/after | 1:30 | Shin |
+| 9 | Critical write and race test | 3:00 | Shin |
+| 10 | ADR-1: UNLOGGED, no Redis | 1:30 | Shin |
+| 11 | ADR-2 and AI mistakes | 1:30 | Shin |
+| 12 | Limits and next steps | 0:30 | Shin |
 
 Live demo (optional, from the README's "live query demo" slot): `psql -d rideloop -f queries/queries.sql` after `data/refresh_locations.sql`. Q1 only shows drivers pinged in the last 60 seconds, so refresh right before.
 
@@ -33,6 +35,7 @@ Live demo (optional, from the README's "live query demo" slot): `psql -d rideloo
 
 ## 3. ERD [`schema/erd_dbdiagram.png`]
 - 12 tables. Trips hang off ride requests; each trip has one request, so one trip per request.
+- Left side is the simple story (request → trip → rating, plus the live location table); right side is the full diagram.
 - Point to `driver_last_location`: the only UNLOGGED table, one row per driver, and why (ADR-1).
 - Note the composite FKs (vehicle matches driver and type) on the diagram.
 
@@ -79,7 +82,7 @@ Live demo (optional, from the README's "live query demo" slot): `psql -d rideloo
 - The race timing varies between runs; correctness does not.
 - Analytics (Q3 to Q8) need a materialised view or DuckDB at larger scale.
 - The live table has no backup on purpose, so RPO 0 covers trips and fares only.
-- Presenter split is still open.
+- Add: Singapore is ~170 ms from one EU server, so production needs one stack per region.
 
 ## Likely questions
 - **Why no Redis?** Measured: no accept-path slowdown at our load, and Redis adds a second source of truth. Revisit above 10,000 drivers.
